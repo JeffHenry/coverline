@@ -1,0 +1,69 @@
+# Project naming rules: Coverline
+
+These rules are applied after the universal baseline. Each rule here replaces the
+baseline's rule for the same kind of element; every baseline rule not named here
+still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
+(Scripting standards).
+
+## Housekeeping fields
+
+- Every table has exactly five standard fields, replacing the baseline's
+  `recCreate…`/`recModify…` fields:
+  - `ID` — Text; auto-enter calculation `Get ( UUID )`; validation unique and not
+    empty, always validated, strict; modification prohibited; indexed.
+  - `CreatedAt` — Timestamp; auto-enters the creation timestamp; modification
+    prohibited.
+  - `CreatedBy` — Text; auto-enters the creation account name; modification
+    prohibited.
+  - `ModifiedAt` — Timestamp; auto-enters the modification timestamp;
+    modification prohibited.
+  - `ModifiedBy` — Text; auto-enters the modification account name; modification
+    prohibited.
+- These five come first in the table's field order, in the order above.
+
+## Fields
+
+- Field names are PascalCase with no spaces or underscores, except the key prefix
+  and the suffixes below: `AccountName`, `PaymentTermsDays`.
+- Suffix `_c` marks an unstored calculation and `_g` a global. A stored field, a
+  stored calculation included, takes no suffix. This replaces the baseline's
+  `_calc`, `_unstored` and `_global`.
+- Booleans start with `Is` or `Can` and hold 1 or empty: `IsActive`,
+  `CanApproveCharges`.
+- Never name a field with a bare SQL reserved word, such as `Date`, `Order`,
+  `Time`, `Timestamp`, `Year`, `Value`, `Group` or `Key`. Qualify it with what it
+  is about: `WorkDate`, `PaymentDate`. Status and type fields are always qualified
+  the same way: `TicketStatus`, `AssetType`.
+
+## Keys
+
+- A foreign key is `ID_` plus the target table name: `ID_Account`.
+- When a table holds more than one key to the same table, or the key's role is not
+  obvious, add the role after the table name: `ID_Staff_Manager`,
+  `ID_Agreement_Prior`, `ID_Contact_Billing`.
+- Foreign keys are Text and indexed.
+
+## Table occurrences
+
+- Anchor-buoy. The anchors are the occurrences that working layouts sit on, and
+  each keeps its base table's name: `Account`, `Ticket`.
+- Each anchor has a three-letter code: Account `ACC`, Agreement `AGR`, Ticket
+  `TKT`, TimeEntry `TIM`, Invoice `INV`, Plan `PLN`. A table without a code has no
+  working layout and its occurrence is never an anchor.
+- A buoy is named `<anchor code>_<Table>`: `TKT_Asset`, `ACC_Contact`. When two
+  buoys of one anchor reach the same table, add the purpose after the table:
+  `TIM_Agreement_OnWorkDate`.
+- A buoy reached through another buoy chains the tables: `TKT_Asset_Site`.
+
+## Scripts
+
+- Script names are `Module - Action`, where Module is the table or area the script
+  belongs to and Action starts with a verb: `Time - Approve Entry`,
+  `Billing - Run Month End`.
+- Parameters are not carried in the name. They are documented in the script's
+  header `Parameters:` line. This replaces the baseline's signature-in-name rule.
+
+## Layouts
+
+- Utility and script-context layouts use the prefix `zz_` followed by the table
+  occurrence name, and are hidden from the Layouts menu: `zz_Ticket`.

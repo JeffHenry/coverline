@@ -22,3 +22,5 @@ This is an ADK project. Its subject is a FileMaker file: schema, scripts and lay
 
 Do not reinstall anything and do not search the disk.
 <!-- END:filemaker-agent-rules -->
+
+Before any work, read [BUILD_BRIEF.md](BUILD_BRIEF.md) (phases, working rules, scripting standards) and [SCHEMA.md](SCHEMA.md) (source of truth for tables, fields, relationships and business rules).
