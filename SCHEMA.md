@@ -349,6 +349,14 @@ Single record. API keys do not belong here.
 | HolidayDate | Date | Unique |
 | HolidayName | Text |  |
 
+### Configuration
+
+Single record, like Setting. Its fields are the left side of filter relationships, such as active staff. Value lists that start from Configuration show nothing without that record. The sample-data script creates it if missing.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| True\_g | Number | Global. Set to 1 by the startup script, because a hosted global starts each session with the value saved when the file was last closed locally |
+
 ## Relationships
 
 Use anchor-buoy, with one anchor per working layout: ACC, AGR, TKT, TIM, INV and PLN. Table occurrences are named anchor, then table, such as TKT\_Asset.
@@ -362,6 +370,7 @@ Plain foreign keys follow the field lists and match ID to ID\_Parent. These rela
 | TimeEntry | AgreementPeriod | ID\_Account = ID\_Account; WorkDate ≥ PeriodStart; WorkDate ≤ PeriodEnd | Hour balance to draw from |
 | AgreementPeriod | TimeEntry | ID = ID\_AgreementPeriod | Sum of hours used |
 | Ticket | StatusHistory | ID = SourceID | Timeline portal |
+| Configuration | Staff | True\_g = IsActive | Active-staff value list |
 
 The Agreement match ignores status, so the approval script must also skip Draft agreements and those cancelled before the work date. AgreementCoverage is looked up in that script by agreement and service.
 
