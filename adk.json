@@ -1,5 +1,12 @@
 {
 	"version": 1,
-	"files": {},
+	"files": {
+		"Coverline": {
+			"target": "fmnet://localhost/Coverline"
+		},
+		"Coverline_SCRATCH": {
+			"target": "fmnet://localhost/Coverline_SCRATCH"
+		}
+	},
 	"apps": {}
 }
