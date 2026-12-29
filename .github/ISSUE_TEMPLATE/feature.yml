@@ -1,0 +1,57 @@
+name: Feature
+description: New work from BUILD_BRIEF.md — a phase deliverable or a feature
+title: "Phase N: "
+labels: ["feat"]
+body:
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      description: Which BUILD_BRIEF.md phase this belongs to. Add the matching phase-N label too.
+      options:
+        - Phase 0 — test the kit
+        - Phase 1 — foundation and clients
+        - Phase 2 — catalog, plans and agreements
+        - Phase 3 — tickets and SLA clock
+        - Phase 4 — time and coverage
+        - Phase 5 — billing
+        - Phase 6 — AI features
+        - Not phase work
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What and why
+      description: What will exist when this is done, and why it is needed.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope in the FileMaker file
+      description: >-
+        Tables, fields, relationships, value lists, scripts, layouts and privilege
+        sets to create or change. Name the SCHEMA.md sections they come from; nothing
+        outside SCHEMA.md is added without a schema change first.
+      placeholder: |
+        - Tables: Account, Site (SCHEMA.md › Clients)
+        - Scripts: Account - Create
+        - Layouts: Account List, Account Detail
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: The checks from BUILD_BRIEF.md, as a checklist. Tests list the expected result.
+      placeholder: |
+        - [ ] Every table has the five standard fields
+        - [ ] A Technician cannot open the Setting record
+    validations:
+      required: true
+  - type: textarea
+    id: manual
+    attributes:
+      label: Manual steps expected
+      description: Anything the kit cannot do (see the Phase 0 results in DECISIONS.md), with who does it.
