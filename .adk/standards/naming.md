@@ -54,6 +54,9 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
   buoys of one anchor reach the same table, add the purpose after the table:
   `TIM_Agreement_OnWorkDate`.
 - A buoy reached through another buoy chains the tables: `TKT_Asset_Site`.
+- The Configuration table has code `CFG`. It is never a working layout's anchor;
+  its occurrences start filter relationships, and the purpose follows the table:
+  `CFG_Staff_Active`.
 
 ## Scripts
 
@@ -62,6 +65,9 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
   `Billing - Run Month End`.
 - Parameters are not carried in the name. They are documented in the script's
   header `Parameters:` line. This replaces the baseline's signature-in-name rule.
+- A button script that shows dialogs around a dialog-free logic script has the
+  logic script's name plus ` UI`: `Setup - Generate Sample Data UI`. The logic
+  script is hidden from the Scripts menu.
 
 ## Layouts
 

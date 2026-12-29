@@ -2,7 +2,8 @@
 	"version": 1,
 	"files": {
 		"Coverline": {
-			"target": "fmnet://localhost/Coverline"
+			"target": "fmnet://localhost/Coverline",
+			"username": "fmADK"
 		},
 		"Coverline_SCRATCH": {
 			"target": "fmnet://localhost/Coverline_SCRATCH"
