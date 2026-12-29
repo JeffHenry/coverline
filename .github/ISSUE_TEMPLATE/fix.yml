@@ -1,0 +1,43 @@
+name: Fix
+description: Something already built behaves wrongly
+labels: ["fix"]
+body:
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      description: The behaviour, and where it lives in the file (table, script, layout, privilege set).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use fictional sample data only. Never paste passwords, API keys or real client data.
+      placeholder: |
+        1. Open Account Detail for A-1003
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+      description: The expected result, with the SCHEMA.md rule or BUILD_BRIEF.md test it comes from, and what happens instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase it was built in
+      options:
+        - Phase 0
+        - Phase 1
+        - Phase 2
+        - Phase 3
+        - Phase 4
+        - Phase 5
+        - Phase 6
+        - Unknown
+    validations:
+      required: true
