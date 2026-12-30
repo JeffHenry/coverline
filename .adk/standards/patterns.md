@@ -58,3 +58,25 @@ are the four a caller cannot work out from the script body:
   an early return, and each returns the same shape.
 - The shape each step takes in a write is the fm CLI's: `filemaker help script
   steps` gives it.
+
+## ExecuteSQL
+
+- **Use a relationship when the graph can express the rule.** A uniqueness check,
+  a related count or a read of a parent's child rows goes through a table
+  occurrence, so a rename never breaks it and the indexes do the work.
+- **Use ExecuteSQL when the graph can't express the rule without a new field**,
+  such as ranges combined with a status OR and an existence check, or when there
+  is no record context, such as whole-table counts in a setup script.
+- In every query, each table and field name comes from `SQL_TableName ( field )`
+  or `SQL_FieldName ( field )`, given the field itself. The names then follow a
+  rename, and the quotes protect a name that becomes a reserved word:
+
+  ```
+  "SELECT COUNT(*) FROM " & SQL_TableName ( Agreement::ID ) & " a WHERE a." &
+  SQL_FieldName ( Agreement::ID_Account ) & " = ?"
+  ```
+
+- Values go in as `?` parameters, never concatenated into the text.
+- A query error returns `"?"`. A script checks for it and fails with its own
+  error code. It never compares the result as a number, because `"?"` is not
+  zero.

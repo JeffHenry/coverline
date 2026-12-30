@@ -57,6 +57,20 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 - The Configuration table has code `CFG`. It is never a working layout's anchor;
   its occurrences start filter relationships, and the purpose follows the table:
   `CFG_Staff_Active`.
+- A self-join that a field's validation uses to find duplicates hangs off the
+  table's base-named occurrence and is named `<Table>_Duplicate<What>`:
+  `PlanCoverage_DuplicateItem`, `Site_DuplicateBillingAddress`. Nothing but that
+  validation uses it.
+
+## Custom functions
+
+- The name says what the function returns, not how. Parameters are
+  `lowerCamelCase` and named for their meaning. Restated from the baseline,
+  because this section replaces it.
+- A family of functions shares a prefix followed by an underscore.
+- `SQL_` builds ExecuteSQL text. `SQL_TableName ( field )` and
+  `SQL_FieldName ( field )` return the occurrence name and the field name of the
+  field passed, in double quotes. See "ExecuteSQL" in patterns.md.
 
 ## Scripts
 
