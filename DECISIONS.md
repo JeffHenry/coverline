@@ -162,3 +162,133 @@ batch was dry-run first and read back from a fresh process.
   Setup scripts being unavailable to the roles.
 
 **Saved:** `xml/Coverline.xml` (Save a Copy as XML after Phase 1).
+
+## 2026-12-30 — Phase 2: catalog, plans and agreements (#7)
+
+**Built** (in Coverline.fmp12): tables CatalogItem, Plan, PlanCoverage,
+SLATarget, Agreement, AgreementCoverage, AgreementSLA and AgreementPeriod, each
+with the five standard fields. Plan anchor `PLN` with PLN\_PlanCoverage,
+PLN\_PlanCoverage\_CatalogItem and PLN\_SLATarget; Agreement anchor `AGR` with
+AGR\_Plan, AGR\_Plan\_PlanCoverage, AGR\_Plan\_SLATarget, AGR\_Account,
+AGR\_Agreement\_Prior, AGR\_Agreement\_Renewal, AGR\_AgreementCoverage,
+AGR\_AgreementCoverage\_CatalogItem, AGR\_AgreementSLA and AGR\_AgreementPeriod;
+ACC\_Agreement on Account; filter occurrences CFG\_Plan\_Active and
+CFG\_CatalogItem\_Active; five validation self-joins (`<Table>_Duplicate<What>`).
+Value lists ItemType, UnitOfMeasure, CoverageType, Priority, ClockType,
+AgreementStatus, PlanActive and CatalogItemActive. Layouts Plan Detail, Agreement
+List and Agreement Detail, an Agreements tab on Account Detail, and one hidden
+`zz_` layout per new table. Scripts `Agreement - Activate`, `Agreement - Renew`
+and `Agreement - Cancel` (hidden, full access, dialog-free) with their ` UI`
+button scripts. Custom functions `SQL_TableName` and `SQL_FieldName`. The
+sample-data generator now also builds the catalog, plans and agreements.
+Privileges for the four roles. Every batch was dry-run first and read back from
+a fresh process.
+
+**Developer decisions**
+
+- **Price:** MonthlyFee, IncludedHours and OverageRate are lookups from the plan,
+  copied when the plan is chosen. They stay editable in Draft, and activation
+  keeps them. Changing the plan afterwards changes no agreement.
+- **First period:** activation creates one period, for the later of the
+  StartDate month and the current month. Backdated months are not created.
+  Later months are created at month-end close (Phase 5).
+- **Cancel:** status becomes Cancelled and EndDate becomes the last day of the
+  current month, or of the first month when the agreement has not started yet.
+  An earlier EndDate is kept. A Draft can be cancelled and keeps its EndDate.
+- **Renew:** creates a Draft linked by ID\_Agreement\_Prior, on the same plan,
+  priced from the plan's current values. It starts the day after the prior
+  EndDate and runs the same number of months. The prior agreement stays Active
+  until its EndDate, and the renewal is activated normally. A cancelled renewal
+  does not block a new one.
+- **Overlap:** an agreement occupies its account from StartDate to
+  EffectiveEndDate when it is Active or Expired, or Cancelled with at least one
+  period. A Draft, or a Draft that was cancelled, occupies nothing.
+- **Expired** is not set by anything yet. Month-end close sets it (Phase 5).
+- **Locks:** Billing and Manager edit an agreement only while it is Draft. The
+  status, the number and EffectiveEndDate are view-only to every role; only the
+  scripts change them. The coverage, SLA and period rows are view-only.
+- **Roles:** Technician and Dispatcher view the catalog, plans and agreements,
+  cannot see CatalogItem::UnitCost and cannot run the Agreement scripts. Billing
+  and Manager create and edit catalog items and plans; only the Manager deletes
+  plan coverage and SLA rows.
+- **Relationships before SQL.** A rule the graph can express uses a
+  relationship: the uniqueness validations, the plan rows Activate copies and
+  the renewal check. ExecuteSQL is kept where the graph cannot express the rule
+  without a new field (the overlap check) or there is no record context (the
+  generator's whole-table counts). Every name in a query comes from
+  `SQL_TableName ( field )` or `SQL_FieldName ( field )`, so a rename follows
+  through, and the names are quoted. Recorded in `.adk/standards/patterns.md`
+  ("ExecuteSQL") and `naming.md`.
+- **Validation self-joins** hang off the base-named occurrence and are named
+  `<Table>_Duplicate<What>`. Phase 1's one-billing-address rule on
+  Site::IsBillingAddress moved from SQL to `Site_DuplicateBillingAddress`.
+- **Custom validation messages** on every rule a user can trigger, worded for
+  the user rather than naming the field.
+- **Dialogs:** button 1 is the safe choice (Cancel, Keep agreement) and is the
+  Enter key; the action is button 2. Esc does nothing in a custom dialog, so it
+  is not relied on. This settles the Phase 1 question; no buttons were swapped.
+- **Deviation from the plan:** the Account to ACC\_Agreement relationship allows
+  creating related records, so a Draft is created from the account's
+  Agreements portal. That is the only place that sets ID\_Account. Each portal
+  row and Agreement List row has an Open button to Agreement Detail.
+- HoursUsed\_c and HoursRemaining\_c on AgreementPeriod wait for TimeEntry
+  (Phase 4). AgreementPeriod::ID\_Invoice is a plain field until Invoice exists
+  (Phase 5).
+
+**Findings that shape later phases**
+
+- **`Enter Find Mode` written without options gets Pause on**, FileMaker's
+  default. In a logic script working in an off-screen window, the script waited
+  for a Continue nobody could see, and FileMaker Pro hung at 0% CPU until it was
+  ended. Fixed by setting Pause off. Write every option of a step explicitly,
+  and read back every key FileMaker stores, not only the keys sent.
+- **A field's validation calculation must name its own field as `Self`** when
+  the field is created; naming the field is refused as missing.
+- **A lookup and an auto-enter calculation on one field:** the calculation
+  replaced the lookup. MonthlyFee and OverageRate are lookups only, with a
+  validation that they have at most two decimals.
+- **Logic scripts work in their own window** (New Window on a `zz_` layout, off
+  screen) so the user's found set is untouched, and close it before Exit Script.
+- **FileMaker SQL** accepts `IN ( SELECT … )` subqueries and quoted names with
+  aliases. A failed query returns `"?"`, which compares as not equal to 0.
+- **A privilege set's script grant equal to its default is not stored**, so it
+  reads back as absent.
+- **`update:field` with only `validation.message`** reports OK but the message
+  is not stored. Send the message together with the field's validation rules.
+- **A field with no validation rule cannot hold a message.**
+  AgreementCoverage::DiscountPct has none, because Activate copies it.
+- **`adk script run` waits 60 seconds.** A script still running then is not
+  stopped. Check the data before running anything else, because a second run
+  queues behind the first.
+- **Script results give dates in the file's format** (`1/31/2027`), which
+  `GetAsDate` reads back in this single-locale file.
+
+**Tests** (expected and actual matched unless noted)
+
+- Generator default run: error 0, with 10 catalog items, 3 plans, 18 plan
+  coverage rows, 12 SLA targets, 7 agreements (5 Active, 1 Draft, 1 Cancelled)
+  and 6 periods. Closed account A-1007 has no agreement.
+- Activation copied each plan's 6 coverage and 4 SLA rows: 36 of 36 coverage
+  rows, 24 of 24 SLA rows and 8 of 8 discounts match their plan. Periods are
+  December 2026 for agreements already started and January 2027 for those
+  starting then, each with the agreement's fee, terms and account.
+- Changing Standard's MonthlyFee to 950 left AG-1001 and its period at 900
+  (developer).
+- A Draft overlapping AG-1001 was refused with 5205 (developer). A renewal
+  starting the day after its prior agreement ends activated.
+- Renew AG-1004 created a linked Draft from 2027-01-01 to 2027-12-31 at the
+  plan's price. A second renewal returned 5213, a Draft 5211, an open-ended
+  agreement 5212. After the renewal was cancelled, a new one was created and
+  activated.
+- Cancel: an agreement started in December ended 2026-12-31, one starting in
+  January ended 2027-01-31, a Draft kept its EndDate, and an already cancelled
+  agreement returned 5221. Activate on an Active agreement returned 5201.
+- A duplicate plan coverage row and a second billing address were refused with
+  the custom messages (developer).
+- As Billing, an Active agreement's terms could not be edited and a Draft's
+  could; Technician and Dispatcher could not run Activate (developer).
+- A second generator run without `replace` returned 5101. Runs with `replace`
+  gave identical data across catalog, plans, coverage, SLA, agreements, periods
+  and accounts, before and after the SQL changes.
+
+**Saved:** `xml/Coverline.xml` (Save a Copy as XML after Phase 2).

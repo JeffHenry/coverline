@@ -157,8 +157,8 @@ One row per agreement per month. It holds the hour balance and is the unit that 
 | PeriodStart, PeriodEnd | Date | First and last day of the month |
 | PeriodStatus | Text | Open, Closed |
 | MonthlyFee, IncludedHours, OverageRate | Number | Copied from Agreement when the row is created |
-| HoursUsed\_c | Number | Approved and billed time with CoverageResult = Hours |
-| HoursRemaining\_c | Number | Max ( 0 ; IncludedHours - HoursUsed\_c ) |
+| HoursUsed\_c | Number | Approved and billed time with CoverageResult = Hours; added in Phase 4 with TimeEntry |
+| HoursRemaining\_c | Number | Max ( 0 ; IncludedHours - HoursUsed\_c ); added in Phase 4 |
 | HoursUsedFinal, OverageHours, OverageAmount | Number | Written when the period closes |
 | ID\_Invoice | Text | Written when the period closes |
 
@@ -371,6 +371,11 @@ Plain foreign keys follow the field lists and match ID to ID\_Parent. These rela
 | AgreementPeriod | TimeEntry | ID = ID\_AgreementPeriod | Sum of hours used |
 | Ticket | StatusHistory | ID = SourceID | Timeline portal |
 | Configuration | Staff | True\_g = IsActive | Active-staff value list |
+| PlanCoverage | PlanCoverage | ID\_Plan = ID\_Plan; ID\_CatalogItem = ID\_CatalogItem; ID ≠ ID | Validation: one row per item per plan |
+| SLATarget | SLATarget | ID\_Plan = ID\_Plan; Priority = Priority; ID ≠ ID | Validation: one target per priority per plan |
+| AgreementCoverage | AgreementCoverage | ID\_Agreement = ID\_Agreement; ID\_CatalogItem = ID\_CatalogItem; ID ≠ ID | Validation: one row per item per agreement |
+| AgreementSLA | AgreementSLA | ID\_Agreement = ID\_Agreement; Priority = Priority; ID ≠ ID | Validation: one target per priority per agreement |
+| Site | Site | ID\_Account = ID\_Account; IsBillingAddress = IsBillingAddress; ID ≠ ID | Validation: one billing address per account |
 
 The Agreement match ignores status, so the approval script must also skip Draft agreements and those cancelled before the work date. AgreementCoverage is looked up in that script by agreement and service.
 
