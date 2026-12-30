@@ -82,6 +82,10 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 - A button script that shows dialogs around a dialog-free logic script has the
   logic script's name plus ` UI`: `Setup - Generate Sample Data UI`. The logic
   script is hidden from the Scripts menu.
+- A script trigger's script follows the same rule: `Ticket - Open UI` runs
+  `Ticket - Open` on OnRecordCommit. A trigger script returns True or False, never
+  the JSON result shape, because FileMaker reads that result as False and cancels
+  the event.
 
 ## Layouts
 
