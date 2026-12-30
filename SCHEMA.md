@@ -177,9 +177,11 @@ Ticket carries the SLA clock and TimeEntry carries the billing result.
 | ID\_Staff\_Assigned | Text |  |
 | Subject, Description | Text |  |
 | Category | Text | Hardware, Software, Network, Email, Security, Access |
-| Priority | Text | Critical, High, Normal, Low |
+| Priority | Text | Critical, High, Normal, Low; auto-enters Normal |
 | TicketSource | Text | Phone, Email, Portal, Monitoring |
-| TicketStatus | Text | New, Assigned, In progress, Waiting on client, Resolved, Closed |
+| TicketStatus | Text | New, Assigned, In progress, Waiting on client, Resolved, Closed; changed by script only |
+| TicketStatusNext | Text | Stored calculation: the allowed next statuses; feeds the TicketStatusNext value list |
+| TicketStatusNew\_g | Text | Global: the status picked in the pop-up that runs the status change |
 | OpenedAt | Timestamp |  |
 | ResponseDueAt, ResolutionDueAt | Timestamp | Set by script; empty without an agreement |
 | FirstResponseAt, ResolvedAt, ClosedAt | Timestamp |  |
@@ -425,7 +427,7 @@ Test case: a $900 plan with 10 included hours and a $140 overage rate. The clien
 
 ### Ticket status
 
-A calculated value list on TicketStatus offers only the allowed next steps.
+A calculated value list offers only the allowed next steps. TicketStatusNext holds them, and the TicketStatusNext value list reads it through the self-join TKT\_Ticket\_Self. Users pick from a pop-up on TicketStatusNew\_g, and Ticket - Change Status makes the change and writes StatusHistory.
 
 | Current status | Can move to |
 | --- | --- |

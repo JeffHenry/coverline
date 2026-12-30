@@ -292,3 +292,160 @@ a fresh process.
   and accounts, before and after the SQL changes.
 
 **Saved:** `xml/Coverline.xml` (Save a Copy as XML after Phase 2).
+
+## 2026-12-30 — Phase 3: tickets and SLA clock (#9)
+
+**Built** (in Coverline.fmp12): tables Ticket, TicketNote and StatusHistory, each
+with the five standard fields. Ticket anchor `Ticket` with TKT\_Account,
+TKT\_Contact, TKT\_Site, TKT\_Asset, TKT\_Agreement, TKT\_AgreementSLA (ID\_Agreement
+and Priority), TKT\_Staff\_Assigned, TKT\_TicketNote with TKT\_TicketNote\_Staff and
+TKT\_TicketNote\_Contact, TKT\_StatusHistory with TKT\_StatusHistory\_Staff,
+TKT\_Contact\_OfAccount, TKT\_Site\_OfAccount, TKT\_Asset\_OfAccount and the self-join
+TKT\_Ticket\_Self; ACC\_Ticket on Account. Value lists TicketCategory, TicketSource,
+TicketStatus, NoteType, TicketStatusNext, AccountAll, ContactByTicket, SiteByTicket
+and AssetByTicket. Layouts Ticket List, Ticket Detail (Notes and Timeline tabs), a
+Tickets tab on Account Detail, and zz\_Ticket, zz\_TicketNote and zz\_StatusHistory.
+Scripts `SLA - Get Calendar`, `SLA - Calculate Due At`, `SLA - Count Clock Minutes`,
+`Ticket - Set Due Times`, `Ticket - Open`, `Ticket - Change Status` and
+`Ticket - Add Note` (hidden, full access, dialog-free), with `Ticket - Open UI`
+(OnRecordCommit), `Ticket - Set Due Times UI` (OnObjectSave on Priority),
+`Ticket - Change Status UI` (OnObjectModify on the status pop-up),
+`Ticket - Add Note UI` and `Ticket - New UI`. Privileges for the four roles. The
+sample-data generator now builds 20 tickets and walks them through their statuses
+with the ticket scripts. Every batch was dry-run first and read back from a fresh
+process.
+
+**Developer decisions**
+
+- **Status changes are script-only.** TicketStatus is view-only in every role. The
+  stored calculation `TicketStatusNext` (the allowed next steps) feeds the value
+  list `TicketStatusNext` through `TKT_Ticket_Self`. A pop-up on the global
+  `TicketStatusNew_g` runs `Ticket - Change Status UI`. Both fields were added to
+  SCHEMA.md. A stored calculation can be indexed, which a value list needs, and an
+  import or another layout cannot get around the transition rules or the history.
+- **First response** is the first staff note of type "Client reply". Notes are added
+  only through `Ticket - Add Note`, which sets FirstResponseAt in the same
+  transaction.
+- **Reopening** (Resolved to In progress) credits the time the ticket spent in
+  Resolved as paused, the same as Waiting on client, and clears ResolvedAt. A ticket
+  reopened days later is not overdue at once.
+- **Generator:** adds tickets, and the Setup UI dialog now shows every count (the
+  follow-up left from Phase 2).
+
+**Design notes**
+
+- **One formula for the resolution clock.** ResolutionDueAt = SLA ( OpenedAt ;
+  ResolutionMinutes + PausedMinutes ), where PausedMinutes counts clock minutes:
+  business minutes on a Business clock, elapsed minutes on a 24x7 clock. Resuming
+  and a priority change recalculate it the same way.
+- **The agreement in force** on the day a ticket opens follows Phase 2's occupancy
+  rule: Active or Expired, or Cancelled with at least one period, with the day
+  between StartDate and EffectiveEndDate. A Draft gives no SLA. ID\_Agreement stays
+  fixed when the priority changes.
+- **Opening runs inside the user's commit.** `Ticket - Open` works on the
+  uncommitted record and writes the first StatusHistory row through
+  TKT\_StatusHistory, which allows creation, so the ticket and its first row are
+  saved together. A later history row is created on zz\_StatusHistory inside
+  `Ticket - Change Status`'s transaction.
+- **Trigger scripts return True or False.** A JSON result reads as False and would
+  cancel the commit. Recorded in `.adk/standards/naming.md`.
+- **The business calendar** (hours, work days, holidays) is read once per
+  calculation by ExecuteSQL, because SLA scripts have no record context and
+  Technicians cannot see Setting. The SLA scripts run with full access.
+- **Rounding:** clock minutes are whole minutes rounded down, and due times are
+  rounded to the second. Unrounded, a resume left floating-point noise such as
+  10:33:04.999999.
+- **`at` and `staffId` parameters** on Change Status and Add Note let the generator
+  and future imports record past times and authors. The UI never sends them.
+  `Ticket - Open` records no staff member when the account has no Staff record,
+  as with fmADK.
+
+**Deviations from the plan**
+
+- **Priority auto-enters "Normal".** Priority is required and view-only to
+  Technicians, so without it a Technician could not save a new ticket. A Dispatcher
+  sets the real priority, which recalculates the due times.
+- **Ticket - Change Status and Ticket - Add Note take `staffId`.** The generator
+  runs under an account with no Staff record, so the notes it writes needed an
+  author.
+- **Object triggers** can't be set in `create:layout`. They were added with
+  `update:layout` `updateObjects` once the objects existed.
+
+**Findings that shape later phases**
+
+- **Create a layout in one run and refer to it in the next.** A layout that a button,
+  a script step or another layout refers to must exist before the run, not earlier
+  in the same batch, even on a real run. A script created earlier in the batch can
+  be referred to.
+- **Script `body` steps need a numeric `stepID`.** A step name alone is refused.
+  `filemaker help script steps` lists the IDs.
+- **FileMaker stores function names in its own casing** (`GetAsTimeStamp`,
+  `CurrentTimeStamp`). A read-back difference that is only casing shows the
+  calculation was parsed.
+- **Show Custom Dialog input fields can target `$variables`**, so a dialog needs no
+  global field.
+- **A button's Perform Script is stored with `onError: "pause"`**, FileMaker's
+  default.
+- **The Data API tool** needs ADK's web viewer components in the file, so the
+  holiday test used a temporary hidden script instead. It added the holiday, ran
+  the case and deleted the holiday in one run, and the script was then deleted.
+
+**Tests** (business hours 8:00 to 17:00, Monday to Friday)
+
+| Case | Expected | Actual |
+| --- | --- | --- |
+| Opened Fri 2027-01-08 16:30, 60 business min to respond | Mon 8:30 | Mon 1/11 8:30 |
+| Same start, 240 business min to resolve | Mon 11:30 | Mon 1/11 11:30 |
+| First case, Mon 2027-01-11 a holiday | Tue 8:30 | Tue 1/12 8:30 |
+| Opened Sat 10:00, 60 min, 24x7 clock | Sat 11:00 | Sat 1/9 11:00 |
+| New ticket moved straight to Resolved | Refused | 5321 "Allowed: Assigned." |
+| Account with no agreement | Saved, due times empty | T-1018 (A-1007), T-1008/9 (Draft only), T-1019/20 (starts next month): saved, ID\_Agreement and due times empty |
+
+Also checked:
+
+- **Pause credit:** T-1005 resumed at 2026-12-30 10:00 after Waiting on client
+  since 12/22 21:00. It credited 2280 business minutes (12/25 and the weekend
+  skipped), and ResolutionDueAt moved from 12/29 17:00 to 1/6/2027 10:00. Both
+  match a hand calculation.
+- **Sample due times:** all 20 sample tickets' due times were checked by hand. The
+  checks covered Christmas, New Year's Eve, the weekend, 24x7 clocks, a ticket
+  opened on a holiday, and a reopen whose pause fell outside business hours
+  (0 minutes credited).
+- **Generator:** a run with `replace` gave 20 tickets, 15 notes and 67 history
+  rows (20 openings plus 47 changes), with every earlier count unchanged.
+
+**Developer checks in FileMaker Pro, and the changes they led to**
+
+- **Technician:** a new ticket saved with its "Opened" timeline row. Notes worked.
+  Billing's restrictions held.
+- **Technicians cannot assign or set Priority**, which is the approved matrix. As a
+  result a Technician could not move a new ticket out of New, because Assigned needs an
+  assignee. Decision: add a **Take ticket** button. `Ticket - Take` (hidden, full
+  access) finds the current user's active Staff record (5342 if there is none) and
+  runs `Ticket - Change Status` with the new `assignTo` parameter. That sets
+  ID\_Staff\_Assigned and moves the ticket to Assigned in one transaction, with the
+  note "Taken by <name>". `Ticket - Take UI` saves the ticket first. The button
+  shows only on a saved New ticket. ID\_Staff\_Assigned and Priority stay view-only
+  to Technicians, so Dispatchers still triage and reassign. Billing cannot run
+  either script.
+- **The status pop-up showed "<No Values>" on a new ticket.** A self-join finds no
+  record until the ticket is first saved, and a Closed ticket has no next step. The
+  developer asked for a click that checks before the field is entered, and a
+  grayed-out look. Made as: conditional formatting that grays the pop-up when
+  `TKT_Ticket_Self::TicketStatusNext` is empty, and a transparent button over it,
+  hidden whenever a move is allowed. The button runs `Ticket - Change Status UI`,
+  which now explains first: "Save the ticket first" or "A closed ticket can't
+  change". OnObjectEnter could not do this, because it runs after the field is
+  entered and cannot cancel. A field defined as a button would have needed two
+  clicks to open the list.
+- **Tested here:** `Ticket - Take` as fmADK, which has no Staff record, returned
+  5342. `Ticket - Change Status` with `assignTo` moved T-1004 from New to Assigned,
+  with the assignee and the history note in one commit. The sample data was then
+  regenerated.
+- **Finding:** only the normal state of the transparent button's local style was
+  stored. The hover and pressed states sent with it are not in the read-back.
+- **Retested in FileMaker Pro as a Technician:** passed. The pop-up is gray, with
+  the right message, before the first save and on a Closed ticket. Take assigns
+  the ticket and moves it to Assigned. The overlay shows no hover highlight.
+
+**Saved:** `xml/Coverline.xml` (Save a Copy as XML after the Phase 3 retest).
