@@ -449,3 +449,71 @@ Also checked:
   the ticket and moves it to Assigned. The overlay shows no hover highlight.
 
 **Saved:** `xml/Coverline.xml` (Save a Copy as XML after the Phase 3 retest).
+
+## 2026-12-30 — Phase 4: time and coverage (#11)
+
+**Built** (in Coverline.fmp12):
+- Table TimeEntry, with the five standard fields.
+- AgreementPeriod gets HoursUsed\_c and HoursRemaining\_c.
+- Time anchor `TimeEntry` with TIM\_Ticket, TIM\_Account, TIM\_Staff, TIM\_Staff\_Approver, TIM\_CatalogItem, TIM\_Agreement\_OnDate and TIM\_AgreementPeriod\_OnDate. The two OnDate occurrences match on ID\_Account plus the work date between the start and end dates.
+- TKT\_TimeEntry on Ticket allows creation and sorts by WorkDate. AGR\_AgreementPeriod\_TimeEntry hangs off the period portal's occurrence.
+- Value lists EntryStatus and CoverageResult.
+- Hidden, full-access, dialog-free scripts `Time - Submit Entry`, `Time - Approve Entry` and `Time - Return Entry`, with button scripts `Time - Submit Entry UI`, `Time - Approve Entry UI`, `Time - Approve Found Set UI` and `Time - Return Entry UI`.
+- Layouts Time List and zz\_TimeEntry, a Time tab on Ticket Detail, and Hours used and Hours left columns on Agreement Detail's periods.
+- Privileges for the four roles.
+- The sample-data generator now adds 17 time entries and walks them through the Time scripts.
+
+Every batch was dry-run first and read back from a fresh process.
+
+**Developer decisions**
+
+- **Lock at Approved.** Coverage, rate and amount are decided once, at approval, so an edited Minutes would leave them stale. Every role's record privileges allow editing only while an entry is Draft or Submitted. `Time - Return Entry` sends a Submitted or Approved entry back to Draft and clears the approval fields. SCHEMA.md's Locks row now reads "Approved or Billed".
+- **The period an entry counts against** is the agreement's earliest Open period that ends on or after WorkDate. That is the WorkDate month when it is open. Otherwise it is the next open one, which covers SCHEMA's "closed month goes to the next open period" rule and work dated before the first period. If no Open period exists yet (for example, January work approved before December closes), approval is refused with 5404.
+- **Generator** extended in this phase, so Phase 5's month-end has time data to bill.
+
+**Design notes**
+
+- **The agreement in force** on WorkDate follows the Phase 2 rule `Ticket - Open` uses: Active or Expired, or Cancelled with at least one period. The coverage row is then read by agreement and service, as SCHEMA asks. A Draft, or an agreement that starts later, gives No agreement.
+- **HoursUsed\_c uses ExecuteSQL**, not a Sum over AGR\_AgreementPeriod\_TimeEntry. Every approved entry with an agreement carries ID\_AgreementPeriod, including Discounted and Excluded ones, because Phase 5 bills them on the period's invoice. The relationship can't filter on CoverageResult = Hours without a constant field that SCHEMA doesn't have. It sums BilledMinutes / 60 for Approved and Billed Hours entries.
+- **The allowance draws BilledMinutes**, the rounded time, not Minutes. 50 minutes uses a full hour of a Hours plan.
+- **The rate is rounded to cents, then multiplied by billed hours:** `Round ( UnitPrice × ( 1 − DiscountPct ) ; 2 )`, then `Round ( Rate × BilledMinutes / 60 ; 2 )`.
+- **A service must be hourly.** ID\_CatalogItem is validated against `TIM_CatalogItem::UnitOfMeasure = "Hour"`, and the pop-up reuses CatalogItemActive. A dedicated hourly-service list would need a constant field.
+- **Defaults:** ID\_Staff auto-enters the current user's Staff record through TIM\_Staff. ID\_Account follows the ticket as an auto-enter calculation that overwrites. Minutes is calculated from StartTime and EndTime when both are filled.
+- **Roles:**
+  - Technician and Dispatcher create time, and edit or delete only their own Draft entries.
+  - Billing and Manager edit Draft and Submitted entries, approve and return.
+  - The approval scripts are not accessible to Technician and Dispatcher. The Approve and Return buttons are also hidden outside Billing, Manager and [Full Access].
+  - Approval fields, EntryStatus and ID\_Account are view-only to everyone.
+- **Every status change writes StatusHistory** (SourceTable "TimeEntry"). The approval note records the result, for example "Discounted at 135, 120 billed minutes".
+
+**Findings that shape later phases**
+
+- **A field definition can only use occurrences related to its context.** `SQL_FieldName ( Staff::ID )` in a TimeEntry auto-enter failed with 103. Use a related occurrence, or give the calculation another occurrence of the same table as its context.
+- **Windows PowerShell 5.1 strips the double quotes from JSON passed to `adk script run --parameter`.** Escape them (`'{\"replace\":true}'`).
+
+**Tests** (15-minute increment, SVC-ONSITE at $150, work dated 12/15/2026)
+
+| Case | Expected | Actual |
+| --- | --- | --- |
+| 50 minutes entered (AG-1002) | BilledMinutes = 60 | 60 |
+| Service marked Covered, 60 minutes (AG-1006's row set to Covered) | Amount 0, allowance unchanged | Covered, 0; AG-1006 10 of 10 hours left |
+| Service marked Hours, 60 minutes (AG-1001) | Amount 0, allowance down 1 hour | Hours, 0; AG-1001 10 → 9 hours left |
+| Service discounted 10%, 120 minutes (AG-1002) | Rate $135, Amount $270 | 135, 270 |
+| Service with no coverage row, 60 minutes (AG-1004's row deleted) | Excluded, Amount $150 | Excluded, 150 |
+| Account with no agreement, 60 minutes (A-1007) | No agreement, Amount $150 | No agreement, 150 |
+
+Also checked:
+- Approving an Approved entry is refused with 5401.
+- Returning the Hours entry cleared all seven approval fields and put AG-1001 back to 10 hours left.
+- January 2027 work on AG-1001, which has no January period yet, was refused with 5404 and stayed Submitted.
+- Every approval wrote Draft → Submitted → Approved history.
+- The test scripts were deleted. A generator run with `replace` restored the coverage rows (36) and gave 17 time entries: 12 Approved, 3 Submitted and 2 Draft.
+- Each approved entry matches a hand calculation. AG-1001 used 3.25 of 10 hours (60 + 90 + 45 billed minutes), and the $175 security service over 75 minutes came to $218.75.
+
+**Developer checks in FileMaker Pro**
+
+- **Time List was too wide.** It was 1,675 points on a 1,024-point layout, so the Approve, Return and Approve all buttons sat off screen for Billing. Each row is now two lines: who and what on the first, summary and billing on the second, with Submit and Approve at the end of line 1 and Return under Approve. Header 60, body 64, rightmost edge 990. Read back with no mismatches and every hide condition kept.
+- **Retested as a Technician and as Billing:** passed. The technician logged and submitted time on a ticket's Time tab. Billing saw and used Approve, Approve all shown and Return on Time List.
+- **Left for later:** the Phase 3 Take ticket button on Ticket Detail runs to 1,070 points, so about 46 points are cut off. Moving it to left 822, top 136, under the other three buttons, fixes it.
+
+**Saved:** `xml/Coverline.xml` (Save a Copy as XML after the Phase 4 retest).

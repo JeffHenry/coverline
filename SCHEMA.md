@@ -443,7 +443,7 @@ A calculated value list offers only the allowed next steps. TicketStatusNext hol
 | Record | Locks when | Exception |
 | --- | --- | --- |
 | Agreement terms | Status leaves Draft | Activation, renewal and cancellation scripts |
-| TimeEntry | Status is Billed | Void script |
+| TimeEntry | Status is Approved or Billed | Return script (Approved), void script (Billed) |
 | Charge | Status is Billed | Void script |
 | Invoice and lines | Status leaves Draft | Payment and void scripts |
 
