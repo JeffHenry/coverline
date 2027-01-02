@@ -3517,6 +3517,104 @@ button.btn-link:pressed .self
 	border-left-width: 1pt;
 	border-left-color: #0D5C75;
 }
+button.row-link:focus .self
+{
+	border-top-style: none;
+	border-top-width: 0pt;
+	border-top-color: transparent;
+	border-right-style: none;
+	border-right-width: 0pt;
+	border-right-color: transparent;
+	border-bottom-style: none;
+	border-bottom-width: 0pt;
+	border-bottom-color: transparent;
+	border-left-style: none;
+	border-left-width: 0pt;
+	border-left-color: transparent;
+	box-shadow: none;
+	background-image: none;
+	background-color: transparent;
+}
+button.row-link:hover .self
+{
+	background-image: none;
+	background-color: rgba(5.098%,36.0784%,45.8824%,0.06);
+	border-top-style: none;
+	border-top-width: 0pt;
+	border-top-color: transparent;
+	border-right-style: none;
+	border-right-width: 0pt;
+	border-right-color: transparent;
+	border-bottom-style: none;
+	border-bottom-width: 0pt;
+	border-bottom-color: transparent;
+	border-left-style: none;
+	border-left-width: 0pt;
+	border-left-color: transparent;
+}
+button.row-link:normal .icon
+{
+	-fm-icon-color: #0D5C75;
+	-fm-icon-padding: 6pt;
+}
+button.row-link:normal .inner_border
+{
+	padding-top: 0pt;
+	padding-right: 12pt;
+	padding-bottom: 0pt;
+	padding-left: 12pt;
+}
+button.row-link:normal .self
+{
+	background-color: transparent;
+	border-top-color: transparent;
+	border-right-color: transparent;
+	border-bottom-color: transparent;
+	border-left-color: transparent;
+	border-top-style: none;
+	border-right-style: none;
+	border-bottom-style: none;
+	border-left-style: none;
+	border-top-width: 0pt;
+	border-right-width: 0pt;
+	border-bottom-width: 0pt;
+	border-left-width: 0pt;
+	border-top-right-radius: 0pt 0pt;
+	border-bottom-right-radius: 0pt 0pt;
+	border-bottom-left-radius: 0pt 0pt;
+	border-top-left-radius: 0pt 0pt;
+	font-family: -fm-font-family(Segoe UI Semibold,SegoeUI-Semibold);
+	font-size: 13pt;
+	color: #0D5C75;
+	line-height: 18pt;
+	text-align: center;
+	-fm-text-vertical-align: center;
+	background-image: none;
+	box-shadow: none;
+}
+button.row-link:normal .text
+{
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+}
+button.row-link:pressed .self
+{
+	background-image: none;
+	background-color: rgba(5.098%,36.0784%,45.8824%,0.12);
+	border-top-style: none;
+	border-top-width: 0pt;
+	border-top-color: transparent;
+	border-right-style: none;
+	border-right-width: 0pt;
+	border-right-color: transparent;
+	border-bottom-style: none;
+	border-bottom-width: 0pt;
+	border-bottom-color: transparent;
+	border-left-style: none;
+	border-left-width: 0pt;
+	border-left-color: transparent;
+}
 button.btn-icon:focus .self
 {
 	border-top-style: solid;
@@ -4018,6 +4116,31 @@ part.part-nav:normal .self
 	border-bottom-style: solid;
 	border-bottom-width: 1pt;
 	border-bottom-color: #D2DADB;
+	border-left-style: none;
+	border-left-width: 0pt;
+	border-left-color: transparent;
+}
+part.part-row:checked .self
+{
+	background-image: none;
+	background-color: rgba(92.1569%,94.902%,97.6471%,1);
+	border-image-source: none;
+}
+part.part-row:normal .self
+{
+	background-color: #FFFFFF;
+	box-sizing: border-box;
+	-fm-use-body-current-row-style: true;
+	background-image: none;
+	border-top-style: none;
+	border-top-width: 0pt;
+	border-top-color: transparent;
+	border-right-style: none;
+	border-right-width: 0pt;
+	border-right-color: transparent;
+	border-bottom-style: solid;
+	border-bottom-width: 1pt;
+	border-bottom-color: #DAE0E1;
 	border-left-style: none;
 	border-left-width: 0pt;
 	border-left-color: transparent;

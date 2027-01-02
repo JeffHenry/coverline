@@ -118,6 +118,9 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 - A variant of an object adds its distinguishing part after an underscore or a
   suffix: `icoSLA_paused`, a nav segment `nav_<moduleKey>`, Billing's tab bar
   `tabsWorkB`, a portal's row divider `lineRow_<portalId>`.
+- A list's filter segments use `flt` plus the filter, such as `fltOpen` and
+  `fltUnassigned`, on a tab bar named `tabsFilter`. Each list's rows share one
+  click target, `btnRowOpen`.
 - Theme style names are lowercase, with a family prefix and a hyphen: `t-body`,
   `btn-primary`, `part-card`. The families are listed in "UI theme: Still
   Water" in patterns.md.

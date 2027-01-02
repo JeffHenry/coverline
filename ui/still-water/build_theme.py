@@ -40,6 +40,8 @@ C = {
     "internal": "#F0F2EC", "locked": "#F2F4F4",
     "aiFill": "#EFEDF8", "aiText": "#443A7A", "aiBorder": "#CFC9E8",
     "hoverBorder": "#46565C",
+    # Accent at 6% and 12%: a row-link tint that lets the row's text show through.
+    "rowHover": "rgba(5.098%,36.0784%,45.8824%,0.06)", "rowPressed": "rgba(5.098%,36.0784%,45.8824%,0.12)",
     "none": "transparent",
 }
 
@@ -278,6 +280,10 @@ style(B, "btn-link", normal=merge(BTN_N, fill("none"), border("border", 1, ""), 
                                   font(13, 18, False, "accent", "center")),
       hover=fill("tint"), pressed=fill("tintPressed"), focus=FOCUS, normal__inner_border=pad(0, 2),
       normal__icon={"background-position": "center center"})
+# A whole-row click target over list-row text: clear until hovered.
+style(B, "row-link", normal=merge(BTN_N, fill("none"), border("border", 0, ""), radius(0)),
+      hover=merge(fill("rowHover"), border("border", 0, "")), pressed=merge(fill("rowPressed"), border("border", 0, "")),
+      focus=merge(fill("none"), border("border", 0, ""), NOGLOW))
 style(B, "btn-icon", normal=merge(BTN_N, fill("none"), border("border", 1, "")),
       hover=fill("none"), pressed=fill("none"), focus=merge(fill("none"), NOGLOW),
       normal__icon={"-fm-icon-color": C["text2"], "-fm-icon-padding": "0pt"}, normal__inner_border=pad(0))
@@ -305,6 +311,8 @@ style(S_, "row-locked", normal=merge(fill("locked"), border("border", 1, "b")))
 
 style("part", "part-nav", normal=merge(fill("navFill"), border("navLine", 1, "b")))
 # Card windows are white, not the window grey (guide p. 12): the body part of every card layout.
+# List rows: white with a 1-pt bottom line.
+style("part", "part-row", normal=merge(fill("surface"), border("border", 1, "b")))
 style("part", "part-card", normal=merge(fill("surface"), border("border", 1, "")))
 
 

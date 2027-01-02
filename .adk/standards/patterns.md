@@ -123,14 +123,18 @@ all of it, and buttons only pass them JSON.
 - **`Nav_Modules`** (custom function) is the one map of modules: each key holds
   `{label, layoutId, order, roles}`. It stores **layout ids, not names**, so
   renaming or reordering a layout can't break navigation. An empty `roles` means
-  every role.
+  every role. Optional keys:
+  - `detailLayoutId`: the module's detail layout, for `"view":"detail"`.
+  - `onArrive` and `arriveParam`: a script run by name, with that parameter,
+    after the nav bar opens the module. Tickets uses `Ticket - Show List`
+    with `{"filter":"open"}`.
 - **`Nav_LayoutName ( layoutId )`** turns an id into the layout's current name,
   or `""` if no layout has that id. **`Nav_CanOpen ( module )`** is True when
   the account's privilege set is in the module's `roles`.
 
 | Script | Parameter | Does |
 | --- | --- | --- |
-| `Nav - Go to Module` | `{"module":"tickets"}` | Core, no dialogs. Looks the module up, checks the role, goes to its layout, and returns the standard result |
+| `Nav - Go to Module` | `{"module":"tickets"}`, plus optional `"view":"detail"` and `"keepFoundSet":true` | Core, no dialogs. Looks the module up, checks the role, goes to its list or detail layout, runs `onArrive` unless the view is detail or the found set is kept, and returns the standard result |
 | `Nav - Go to Module UI` | same | The only script a nav button runs. Shows one dialog when the core script refuses |
 | `Nav - Go to Record UI` | `{"direction":"previous\|next\|first\|last"}` | The record arrows on every detail layout |
 | `UI - Show Panel` | `{"panel":"pnlTime"}` | Go to Object by name, then refreshes the window |
@@ -138,6 +142,17 @@ all of it, and buttons only pass them JSON.
 
 - **Adding a module** takes one entry in `Nav_Modules` and one nav segment
   passing `{"module":"<key>"}`. It needs no new script.
+- **Moving between a list and its detail** goes through the same scripts:
+  - A row on a list passes `{"module":"<key>","view":"detail"}`. Go to Layout
+    keeps the clicked record current.
+  - A detail layout's "back to list" button passes
+    `{"module":"<key>","keepFoundSet":true}`, so Previous and Next still walk
+    the same set.
+  - The nav bar passes the module alone, so the list opens in its default
+    state.
+- **Every module layout carries the nav bar** in a 44-pt top navigation part,
+  with its own module as a fixed active segment. Windows that open on their own
+  (Similar Tickets, Similar Articles) and print layouts don't.
 - **The nav bar** is a button bar whose segment labels read the map:
   `JSONGetElement ( Nav_Modules ; "<key>.label" )`. A segment can't be hidden
   on its own, so a module limited to some roles is a separate one-segment bar,
@@ -152,11 +167,18 @@ all of it, and buttons only pass them JSON.
   - 5471: the module's layout is missing.
   - 5472: no such panel on this layout.
   - 5473: the account's role can't open the module.
+  - 5474: the module has no detail view.
+  - 5475: a list was given an unknown filter.
+  - 5476: a list script was run from a layout that isn't on its table.
 
 ## UI theme: Still Water
 
-Layouts are moving to the **Still Water** theme one at a time: Ticket Detail and
-its two cards so far. Apex Blue stays the file's default until the rest follow.
+Layouts are moving to the **Still Water** theme one at a time. So far:
+- **Fully restyled:** Ticket Detail, its two cards and Ticket List.
+- **Themed but not yet restyled:** every other module layout has the theme and
+  the nav bar, with its contents still on the default styles.
+
+Apex Blue stays the file's default until the rest follow.
 The guide is `docs/still-water-theme-guide.pdf`.
 
 - **The generator is the source.** `ui/still-water/build_theme.py` writes
@@ -169,15 +191,37 @@ The guide is `docs/still-water-theme-guide.pdf`.
   - `f-` fields: f-edit, f-title, f-read, f-long, f-ro.
   - `p-` pop-ups: p-pill, p-primary.
   - `btn-` buttons: btn-primary, btn-secondary, btn-quiet, btn-danger,
-    btn-small, btn-link, btn-icon.
+    btn-small, btn-link, btn-icon, row-link (a clear whole-row click target
+    that tints on hover).
   - `part-` parts: part-nav for the top navigation part, part-card for the
-    body of a card window.
+    body of a card window, part-row for a list's header and rows (white with
+    a 1-pt bottom line).
   - Others: pill, initials, notice, ai-banner, meter-step, nav, tabs,
     panel-head, card, well, line, row-internal, row-locked.
 - **Record detail layout:** 1440 wide.
   - A 44-pt top navigation part and a 112-pt header.
   - Three columns: 296 (anchored left, top and bottom), 768 (anchored on all
     four sides) and 296 (anchored top, right and bottom).
+- **List layout** (Ticket List is the model): 1440 wide, list view, with no
+  current-record indicator.
+  - A 44-pt top navigation part, then a 148-pt header in part-row:
+    - the t-title title, with a live count beside it;
+    - the primary action at the right;
+    - a `tabs` bar of filters, with the search field to its right;
+    - t-label column headings, replaced by one t-second line when nothing is
+      found.
+  - 44-pt rows in part-row. Every value is read-only text, with status pills and
+    a state-coloured deadline.
+  - One row-link button covers the whole row, at the front, and opens the
+    record's detail view.
+  - Filters run the list script, for example `Ticket - Show List
+    {"filter":"open"}`. It finds, sorts, sets `$$<TABLE>_FILTER` and returns
+    the count. The tabs' Active Segment is a calculation on that global,
+    set by hand in Pro.
+  - The search field is a global (`Search_g`) with an OnObjectSave trigger
+    that runs the list script's `search` filter. An empty search falls back to
+    the default filter.
+  - A find with no matches shows an empty list, not the old found set.
 - **Card windows:**
   - The layout width equals the window width, or the card scrolls.
   - The body part uses part-card, with a 24-pt inner margin.

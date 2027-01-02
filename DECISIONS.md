@@ -842,3 +842,80 @@ Fixed after the screenshots:
 - **A card window scrolls unless the layout width matches it.**
 - **Go to Field takes the first visible copy of a field,** so one field can appear twice with opposite hide formulas.
 - **Open:** the status pop-up's global (`TicketStatusNew_g`) showed a stale "Resolved". `Ticket - Change Status UI` clears it as its first step. The likely cause is the global's stored starting value, and that is waiting on the developer's sign-out test.
+
+## 2027-01-02 — Ticket List in Still Water; nav bar on every module layout (#19)
+
+**Why:** After #17, Ticket Detail's nav bar reached every module, but none of those layouts could get back, and all of them were still on the old themes at 1024 wide. This work gives every module layout the nav bar, and rebuilds Ticket List as the first screen of the guide's List pattern.
+
+**Developer decisions**
+
+- The next full restyle is **Ticket List**. Every other module layout gets the theme and the nav bar now, and keeps its contents on the default styles until its own pass.
+- **A search box** on Ticket List, backed by a new global, `Ticket::Search_g` (added to SCHEMA first).
+- **Filters:** Open, Mine, Unassigned, Overdue and All.
+- **The nav bar opens Ticket List on Open tickets.** Ticket Detail's "Ticket list" button keeps the found set, so Previous and Next keep working.
+
+**Built** (in Coverline.fmp12):
+- **Field:** `Ticket::Search_g`, a global text field. All four roles can modify it, though Billing can't edit ticket records.
+- **Theme:** two new styles, `row-link` and `part-row`. Still Water now has 41 styles and 385 slots.
+- **Scripts:**
+  - `Ticket - Show List {"filter":"open|mine|unassigned|overdue|all|search"}`: no dialogs. It finds, sorts, sets `$$TICKET_FILTER` and returns `{filter, count}`.
+    - Mine looks up the account's Staff record with ExecuteSQL.
+    - Overdue leaves out Waiting on client, because that status pauses the clock.
+    - Open filters sort by resolution due time, with blanks last. All and Search sort by newest opened.
+    - A find with no matches shows an empty list, not the old found set.
+  - `Ticket - Search UI`: the search field's OnObjectSave trigger.
+  - Every role can run both, with no privilege change needed.
+- **Navigation:**
+  - `Nav_Modules` gained `detailLayoutId` for tickets, accounts, agreements, invoices and the knowledge base.
+  - The tickets entry gained `onArrive` and `arriveParam`.
+  - `Nav - Go to Module` takes `view` and `keepFoundSet`.
+  - New codes: 5474 (no detail view), 5475 (unknown filter) and 5476 (not on a Ticket layout).
+- **Buttons moved to `Nav - Go to Module UI`:**
+  - Agreement List, Invoice List and Knowledge Article List "Open" now open the detail view.
+  - Invoice Detail, Knowledge Article Detail and Ticket Detail's list buttons keep the found set.
+- **Nav bar on 12 layouts:** Account List and Detail, Plan Detail, Agreement List and Detail, Time List, Invoice List and Detail, Charge List, Knowledge Article List and Detail, and AI Log List.
+  - Each took Still Water, a width of 1440, and a 44-pt `part-nav` top part with its own module active.
+  - Their existing objects moved down 44 pt, keeping their ids, actions and hide formulas.
+- **Ticket List** was rebuilt in place (id 28):
+  - the nav bar, then a header with the title and count, New ticket (hidden for Billing), the filter tabs and the search field;
+  - 44-pt read-only rows, with status and priority pills, the assignee and a state-coloured resolution deadline;
+  - a whole-row click that opens the ticket.
+  - The old edit boxes, Open button and current-record indicator are gone.
+
+**Changed from the plan**
+
+- **`Ticket - Show List` was built with the navigation scripts,** because `onArrive` needed it to exist.
+- **Two more error codes** (5475 and 5476) sit in the navigation and UI range, because the list script is a UI action.
+- **A stored "Primary" style was mapped to `btn-primary`** when the layouts switched theme, because Still Water has no style called "Primary".
+- **Account Detail's three Go to Related Record buttons stay as they are** until the Accounts pass. They move to another table, which `Nav - Go to Module` doesn't do.
+
+**Manual step in Pro** (done by the developer): the filter tabs' Active Segment calculation on `$$TICKET_FILTER`.
+
+**Tests**
+
+| Check | Expected | Actual |
+| --- | --- | --- |
+| Theme as stored against the generated CSS | 0 differences | 0 (385 slots, 41 styles) |
+| Privileges read back | Only `Search_g` added, in 4 roles | Met |
+| Script read-backs | 0 mismatches | 0 |
+| `Nav_Modules` detail ids, through `Nav_LayoutName` | All 5 resolve | All 5 resolve |
+| `Nav - Go to Module` with `view: detail` | 0 for 5 modules; 5474 for time | Met |
+| `Ticket - Show List` counts against ExecuteSQL with the same rule | open 13, mine 0*, unassigned 3, overdue 2, all 20 | Met |
+| `Ticket - Show List` with an unknown filter | 5475 | 5475 |
+| Nav layouts read back from a fresh process | 432 objects unchanged except the 44-pt move; layout settings unchanged | Met** |
+| Ticket List read back | 29 objects as sent; 37 of 37 calculations valid | Met |
+| Developer testing | Filters, search, row click and back to the same set; Mine; Billing view; nav bar on other layouts | Confirmed by the developer |
+
+\* The CLI account has no Staff record, so the script test covers the empty path. The developer tested Mine as a staff account.
+\*\* Portal children read 1 pt up and left in absolute bounds, because Still Water's portals have no border. Their positions inside the portal are unchanged.
+
+**Findings**
+
+- **Adding a part moves the parts but not the objects.** Move the objects in a second op, from the lowest upward, or one can land inside a portal or tab panel that hasn't moved yet, and the op is refused.
+- **A Perform Script button action needs `onError`,** or FileMaker warns that it doesn't recognise the action.
+- **Default styles in the new theme** (seen on Account Detail) leave fixes for each module's own pass:
+  - the tab control's larger font;
+  - labels that sit about 4 pt above their fields' text;
+  - flag fields shown as plain edit boxes;
+  - one-line notes;
+  - alternating fill in empty portal rows.
