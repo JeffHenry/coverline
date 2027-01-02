@@ -9,6 +9,8 @@ The schema has 25 tables and targets FileMaker 26.1. Development happens in a lo
 - Every table has ID (Text, auto-enter Get ( UUID ), unique, not modifiable), CreatedAt, CreatedBy, ModifiedAt and ModifiedBy. The lists below leave them out.
 - Foreign keys are ID\_ plus the parent table name, stored as Text and indexed.
 - Suffix \_c marks an unstored calculation and \_g a global. No suffix means stored.
+- A temporary input typed or picked on a card layout is a global on the table its value ends up in, named after the target field plus \_g (Ticket::Resolution\_g feeds Ticket::Resolution). The UI script fills it, reads it and clears it on every way out, whether the user saves or cancels.
+- A fixed set of choices is a value list shown as a pop-up or drop-down, never free text. The field that stores the choice validates against the same list where it can.
 - Field names avoid bare SQL words such as Date and Order, which keeps ExecuteSQL and Perform SQL Query by Natural Language simple.
 - Money is rounded to 2 decimals when it is stored.
 - All data is fictional. No table stores client passwords or credentials.
@@ -189,6 +191,7 @@ Ticket carries the SLA clock and TimeEntry carries the billing result.
 | PausedMinutes | Number | Running total |
 | ResponseMet, ResolutionMet | Number | Stored calculations, empty until the event happens |
 | Resolution | Text | Required to resolve |
+| Resolution\_g | Text | Global: the resolution typed on the Ticket Status Card |
 | Embedding | Container | Subject, description and resolution |
 | EmbeddingModel | Text |  |
 | EmbeddedAt | Timestamp | Re-embed when the source text changes later |
@@ -201,6 +204,7 @@ Ticket carries the SLA clock and TimeEntry carries the billing result.
 | ID\_Staff, ID\_Contact | Text | Author: one of the two |
 | NoteType | Text | Internal, Client reply, Client message |
 | NoteBody | Text |  |
+| NoteBody\_g | Text | Global: the note or AI reply draft on the Ticket Note Card |
 | Attachment | Container | External secure storage |
 | ID\_AILog | Text | Set when AI drafted the text |
 
@@ -267,6 +271,8 @@ Products and one-off fees waiting to be invoiced.
 | InvoicePDF | Container | External secure storage |
 | PostedAt, SentAt, VoidedAt | Timestamp |  |
 | VoidReason | Text | Required to void |
+| VoidReason\_g | Text | Global: the reason typed on the Invoice Void Card |
+| MonthEnd\_g | Date | Global: the month picked on the Month End Card (a drop-down calendar) |
 
 ### InvoiceLine
 
@@ -291,6 +297,7 @@ Products and one-off fees waiting to be invoiced.
 | PaymentAmount | Number | Positive, up to the balance due |
 | PaymentMethod | Text | Check, ACH, Card |
 | ReferenceNumber | Text | Check or confirmation number; never a card number |
+| PaymentAmount\_g, PaymentMethod\_g, ReferenceNumber\_g | Number, Text, Text | Globals for the Payment Card; the method is a pop-up on the PaymentMethod list |
 
 ## System
 
@@ -315,13 +322,14 @@ StatusHistory and AILog are written by scripts only; users get view access.
 | ID\_Staff | Text |  |
 | ChangedAt | Timestamp |  |
 | ChangeNote | Text |  |
+| ChangeNote\_g | Text | Global: the status note or return reason typed on the Ticket Status Card or Time Return Card |
 
 ### AILog
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | ID\_Ticket | Text |  |
-| RequestType | Text | Triage, Similar tickets, Reply draft |
+| RequestType | Text | Triage, Similar tickets, Reply draft, Embedding |
 | Provider, ModelName | Text |  |
 | PromptText, ResponseText | Text | ResponseText holds JSON for triage |
 | Outcome | Text | Pending, Accepted, Edited, Rejected, Failed |
@@ -333,7 +341,7 @@ StatusHistory and AILog are written by scripts only; users get view access.
 
 ### Setting
 
-Single record. API keys do not belong here.
+Single record. API keys do not belong here: they are kept in Configuration.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -343,6 +351,9 @@ Single record. API keys do not belong here.
 | WorkDays | Text | Return-delimited day numbers, 2 to 6 = Monday to Friday |
 | BillingIncrementMinutes | Number | 15 |
 | NextInvoiceNumber | Number | Record is locked while a number is taken |
+| AITextProvider, AITextModel | Text | Writes text. Provider from the AITextProvider list (Anthropic), model from AITextModelAnthropic (claude-haiku-5-5, claude-sonnet-5-6, claude-opus-5-6). The provider validates against its list |
+| AIEmbeddingProvider, AIEmbeddingModel | Text | Makes embeddings. Provider from the AIEmbeddingProvider list (OpenAI; never Anthropic), model from AIEmbeddingModelOpenAI (text-embedding-3-small, text-embedding-3-large). The provider validates against its list |
+| AITextProvider\_g, AITextModel\_g, AIEmbeddingProvider\_g, AIEmbeddingModel\_g | Text | Globals for the AI Setup Card's pop-ups. A provider's model list is named AITextModel or AIEmbeddingModel plus the provider; AI - Save Settings refuses a model outside it |
 
 ### Holiday
 
@@ -358,10 +369,12 @@ Single record, like Setting. Its fields are the left side of filter relationship
 | Field | Type | Notes |
 | --- | --- | --- |
 | True\_g | Number | Global. Set to 1 by the startup script, because a hosted global starts each session with the value saved when the file was last closed locally |
+| AITextAPIKey, AIEmbeddingAPIKey | Text | No access in every privilege set. Written only by AI - Save Settings from the AI Setup Card. Setup - Clear Secrets empties both before the file is shared |
+| AITextAPIKey\_g, AIEmbeddingAPIKey\_g | Text | Globals for the AI Setup Card, shown as concealed edit boxes. Manager only; cleared on every way out of the card and by Setup - Clear Secrets |
 
 ## Relationships
 
-Use anchor-buoy, with one anchor per working layout: ACC, AGR, TKT, TIM, INV and PLN. Table occurrences are named anchor, then table, such as TKT\_Asset.
+Use anchor-buoy, with one anchor per working layout: ACC, AGR, TKT, TIM, INV, PLN, CHG, INL, KBA (KnowledgeArticle) and AIL (AILog). Table occurrences are named anchor, then table, such as TKT\_Asset.
 
 Plain foreign keys follow the field lists and match ID to ID\_Parent. These relationships need more than one predicate:
 
