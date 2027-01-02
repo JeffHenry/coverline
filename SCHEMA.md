@@ -394,6 +394,11 @@ Plain foreign keys follow the field lists and match ID to ID\_Parent. These rela
 
 The Agreement match ignores status, so the approval script must also skip Draft agreements and those cancelled before the work date. AgreementCoverage is looked up in that script by agreement and service.
 
+Ticket Detail reads four more plain buoys, each matching a foreign key to ID, for display only:
+- TKT\_Agreement\_Plan shows the agreement's plan name.
+- TKT\_TimeEntry\_Staff and TKT\_TimeEntry\_CatalogItem show the names on locked time rows.
+- TKT\_Charge\_CatalogItem shows the item on locked charge rows.
+
 Cascade delete applies to three pairs only: Plan to PlanCoverage, Plan to SLATarget, and Invoice to InvoiceLine. No privilege set can delete an invoice; only the `Invoice - Delete Draft` script does, and only a Draft. Everything else is retired through a status or IsActive.
 
 ## Business rules
@@ -437,6 +442,7 @@ Test case: a $900 plan with 10 included hours and a $140 overage rate. The clien
 - Business clocks skip closed hours, non-work days and holidays. 24x7 clocks run continuously.
 - Waiting on client pauses the resolution clock. Resuming extends ResolutionDueAt by the paused time.
 - Overdue lists find on the stored due fields against the current timestamp, which avoids an unstored calculation.
+- The custom functions `SLA_State` and `SLA_StepsUsed` give every deadline display its state (none, met, missed, paused, overdue, soon or track) and its ten-step meter. They measure wall-clock time, so the meter is approximate for business-hours agreements. The stored due times stay exact.
 
 ### Ticket status
 

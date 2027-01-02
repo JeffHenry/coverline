@@ -113,3 +113,96 @@ calendars and concealed edit boxes.
   script needs a person.
 - A secret (an API key) is typed into a concealed edit box on a global, passed to
   the core script, and the global is cleared straight after, whatever the outcome.
+
+## Navigation and UI actions
+
+No button carries its own Go to Layout, Go to Object or Go to Record step, and no
+module or panel gets a script of its own. A few scripts that take parameters do
+all of it, and buttons only pass them JSON.
+
+- **`Nav_Modules`** (custom function) is the one map of modules: each key holds
+  `{label, layoutId, order, roles}`. It stores **layout ids, not names**, so
+  renaming or reordering a layout can't break navigation. An empty `roles` means
+  every role.
+- **`Nav_LayoutName ( layoutId )`** turns an id into the layout's current name,
+  or `""` if no layout has that id. **`Nav_CanOpen ( module )`** is True when
+  the account's privilege set is in the module's `roles`.
+
+| Script | Parameter | Does |
+| --- | --- | --- |
+| `Nav - Go to Module` | `{"module":"tickets"}` | Core, no dialogs. Looks the module up, checks the role, goes to its layout, and returns the standard result |
+| `Nav - Go to Module UI` | same | The only script a nav button runs. Shows one dialog when the core script refuses |
+| `Nav - Go to Record UI` | `{"direction":"previous\|next\|first\|last"}` | The record arrows on every detail layout |
+| `UI - Show Panel` | `{"panel":"pnlTime"}` | Go to Object by name, then refreshes the window |
+| `UI - Refresh` | none | Refresh Window with cached join results flushed. Used by "as of" Refresh buttons |
+
+- **Adding a module** takes one entry in `Nav_Modules` and one nav segment
+  passing `{"module":"<key>"}`. It needs no new script.
+- **The nav bar** is a button bar whose segment labels read the map:
+  `JSONGetElement ( Nav_Modules ; "<key>.label" )`. A segment can't be hidden
+  on its own, so a module limited to some roles is a separate one-segment bar,
+  hidden with `not Nav_CanOpen ( "<key>" )`.
+- **Panels** are slide panels named `pnl<Key>`, with a tab button bar over them
+  whose segments run `UI - Show Panel`. The bar's Active Segment is a
+  calculation testing `GetLayoutObjectAttribute ( "pnl<Key>" ; "isFrontPanel" )`.
+  That calculation has to be set by hand in Pro, because the CLI can only set a
+  fixed active segment.
+- **Error codes 5470 to 5489** are reserved for navigation and UI:
+  - 5470: the module is unknown.
+  - 5471: the module's layout is missing.
+  - 5472: no such panel on this layout.
+  - 5473: the account's role can't open the module.
+
+## UI theme: Still Water
+
+Layouts are moving to the **Still Water** theme one at a time: Ticket Detail and
+its two cards so far. Apex Blue stays the file's default until the rest follow.
+The guide is `docs/still-water-theme-guide.pdf`.
+
+- **The generator is the source.** `ui/still-water/build_theme.py` writes
+  `still-water.css` and the theme update. Change a style there, apply it, then
+  diff the stored theme against the CSS. A style the developer saves in Pro is
+  copied back into the generator, so the next rebuild keeps it.
+- **Style families:**
+  - `t-` text: t-title, t-number, t-head, t-big, t-mid, t-body, t-strong,
+    t-second, t-read, t-label.
+  - `f-` fields: f-edit, f-title, f-read, f-long, f-ro.
+  - `p-` pop-ups: p-pill, p-primary.
+  - `btn-` buttons: btn-primary, btn-secondary, btn-quiet, btn-danger,
+    btn-small, btn-link, btn-icon.
+  - `part-` parts: part-nav for the top navigation part, part-card for the
+    body of a card window.
+  - Others: pill, initials, notice, ai-banner, meter-step, nav, tabs,
+    panel-head, card, well, line, row-internal, row-locked.
+- **Record detail layout:** 1440 wide.
+  - A 44-pt top navigation part and a 112-pt header.
+  - Three columns: 296 (anchored left, top and bottom), 768 (anchored on all
+    four sides) and 296 (anchored top, right and bottom).
+- **Card windows:**
+  - The layout width equals the window width, or the card scrolls.
+  - The body part uses part-card, with a 24-pt inner margin.
+  - A t-title title, then one t-second line saying what will happen or who
+    will read it.
+  - Cancel (btn-secondary) and the primary button sit at the bottom right.
+- **Portal rows carry no border**, because FileMaker draws it in empty rows too.
+  Each row holds a 1-pt `line` rectangle instead, hidden with
+  `IsEmpty ( <TO>::ID )`.
+- **Read-only twins:** where a role or a record state can't edit a field, a text
+  object showing the field's value sits in the same place as the field, with the
+  opposite hide formula. Examples are Billing's view and locked (Approved or
+  Billed) time and charge rows.
+- **Long text in a row** shows as a two-line preview, with its line breaks
+  folded into spaces, plus a "Read all" popover holding the full text. A
+  popover's contents start below its title bar, about 24 pt down.
+- **Money** uses Data Formatting: currency, `$`, two fixed decimals and a
+  thousands separator, as on the invoice layouts. A text calculation can't take a
+  number format, so it builds the same text itself.
+- **Deadlines** show a state icon, a headline and a detail line, an "as of" time
+  with a Refresh button (`UI - Refresh`), and ten `meter-step` objects coloured
+  by conditional formatting from `SLA_State` and `SLA_StepsUsed`.
+- **Fonts:** Segoe UI and Segoe UI Semibold, through `-fm-font-family`. The Mac
+  fallback (SF Pro Text, then Helvetica Neue) hasn't been checked on a Mac.
+- **Icons:** a button's icon is stored in the file's image library, so the layout
+  needs no icon files. The first set of hand-drawn SVGs didn't render properly in
+  FileMaker and isn't kept in the repository. The developer is replacing the icons
+  with FileMaker-compatible ones.
