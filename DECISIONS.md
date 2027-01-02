@@ -619,3 +619,148 @@ Earlier smoke tests also passed:
 Afterwards the test scripts were deleted. A generator run with `replace` restored 17 time entries and 6 charges with no invoices. Setting::NextInvoiceNumber is back to 1001.
 
 **Manual step for the developer:** create the FileMaker Server schedule that runs `Billing - Run Month End` with no parameter on the 1st of each month. It creates drafts only.
+
+## 2027-01-01 — Phase 6: AI triage, similar tickets and reply drafts (#15)
+
+**Built** (in Coverline.fmp12):
+- Tables KnowledgeArticle and AILog, each with the five standard fields. Setting gains AITextProvider, AITextModel, AIEmbeddingProvider and AIEmbeddingModel. Configuration gains AITextAPIKey and AIEmbeddingAPIKey.
+- Value lists ArticleStatus, RequestType (Triage, Similar tickets, Reply draft, Embedding), AIOutcome and AIProvider.
+- Occurrences `TKT_AILog` (newest first), `KBA_Ticket_Source`, `KBA_Staff_Author`, `AIL_Ticket` and `AIL_Staff_Reviewer`. Anchor codes KBA and AIL were added to SCHEMA.md and `.adk/standards/naming.md`; CHG and INL were added to SCHEMA.md's anchor list, where Phase 5 had missed them.
+- Hidden, full-access, dialog-free scripts:
+  - `AI - Configure`, `AI - Log Request` and `AI - Save Settings`.
+  - `AI - Suggest Triage`, `AI - Accept Triage`, `AI - Draft Reply` and `AI - Review Suggestion`.
+  - `AI - Find Similar`, `AI - Embed Record` and `AI - Embed Backlog`.
+  - `Article - New From Ticket` and `Article - Change Status`.
+  - `Setup - Clear Secrets`.
+  Each button has a matching `UI` script.
+- `Ticket - Add Note` takes an optional `aiLogId`. The note and the reply draft's Accepted or Edited outcome are saved in one transaction.
+- Layouts:
+  - An AI tab on Ticket Detail with four buttons and the ticket's AI log. Billing doesn't see it.
+  - "Write article" (Resolved or Closed tickets) and "Knowledge base" buttons on Ticket Detail.
+  - Similar Tickets and Similar Articles (card windows), Knowledge Article List and Detail, and AI Log List. AI Log List holds the Set up AI, Embed backlog and Clear AI keys buttons for Managers.
+  - Hidden zz\_KnowledgeArticle and zz\_AILog.
+- Privileges for the four roles.
+- The generator adds 6 articles from resolved sample tickets (4 Published, 1 Draft, 1 Retired) through `Article - Change Status`. It fills in the Setting AI providers and models when they are empty, and creates no embeddings or AI log rows. Replace clears AILog and KnowledgeArticle.
+
+Every batch was dry-run first and read back from a fresh process.
+
+**Developer decisions**
+
+- **Providers:** Anthropic writes text (`claude-haiku-5-5`). OpenAI makes embeddings (`text-embedding-3-small`). `AI - Configure` and `AI - Save Settings` refuse Anthropic as the embedding provider.
+- **API keys are stored in Configuration.** This is a deliberate exception to BUILD_BRIEF rule 8 and to SCHEMA's "keys don't belong in Setting".
+  - A Manager types the keys into a masked dialog (Set up AI).
+  - Every privilege set has no access to the key fields, so `AI - Save Settings` (full access) writes them. It was added beyond the plan for that reason.
+  - Before the .fmp12 is shared or uploaded, a Manager runs Clear AI keys (`Setup - Clear Secrets`).
+  - The risk stays inside the .fmp12: it isn't tracked in git, and Save a Copy as XML carries no record data.
+  - The agent never read, printed or selected the key fields. Tests checked them with IS NULL counts only.
+- **Model names are Setting fields**, so a model can change without a script edit.
+- **Embedding calls are logged** as RequestType "Embedding": Accepted on success, Failed with the provider's error otherwise.
+- **Accepted defaults:**
+  - Error codes 5150–5164.
+  - Triage suggests Category and Priority only. Accepting reruns `Ticket - Set Due Times` when Priority changes.
+  - Similar search returns at most 5 results, with a threshold of 0.5.
+  - No AI runs on triggers or when a record loads. Text requests time out after 30 seconds and embeddings after 15.
+  - Embeddings come from `AI - Embed Backlog` (Manager button, or a FileMaker Server schedule). A record published or resolved since the last run isn't searchable until the next run.
+  - Technician and Dispatcher write and edit Draft articles. Managers also edit Published ones, and publish and retire.
+- **AI rules kept:**
+  - No tool definitions and no agentic mode on any AI step (checked across all 13 AI steps).
+  - AI output reaches only Ticket Category and Priority (after Accept) and note text (after the technician adds it).
+  - The instructions forbid prices, coverage, contracts and billing.
+
+**Findings**
+
+- **Anthropic refuses `temperature` for `claude-haiku-5-5`** ("temperature is deprecated for this model"). Both text steps now leave it unset.
+- **Record loops need error capture on.** With error capture off, Go to Record [Next; Exit after last] raises 101 on the last record. `adk script run` then reports "Record is missing" instead of the script's result, although the script finishes. Embed Backlog and Find Similar now keep error capture on through their loops.
+- **Perform Semantic Find's saved result** is a JSON array of `{"recordId", "similarity"}`. Find Similar matches each result by Get ( RecordID ), rounds to 4 places, and returns the similarity as a JSON number.
+- **TokensIn and TokensOut are estimates** from GetTokenCount, shown by FileMaker 26 as GetTokensCount, because the AI steps don't return usage.
+- **Role account names:** the developer renamed the test accounts to manager, dispatcher, billing and technician. Staff::AccountNameFM must match Get ( AccountName ), so the generator now gives the first staff member of each role (Rosa, Dev, Mei, Tomas) the role as its account name. Lena and Sam keep generated names and have no account.
+- **Phase 3 width issues still stand:** Take ticket on Ticket Detail reaches 1,070 points, the Account Detail Tickets portal about 1,101, and Ticket List about 1,335. The Phase 6 objects all end at 980 or less.
+
+**Tests** (run through `adk script run`; checks by ExecuteSQL; T-9001 was a temporary fictional ticket, "Outlook keeps prompting for my password", opened as Software / Low)
+
+| Case | Expected | Actual |
+| --- | --- | --- |
+| Not set up | 5150 | 5150 "AI isn't set up: text API key, embedding API key missing." |
+| Triage on T-9001 | Pending row with clean JSON; ticket unchanged | Email / Normal with a one-line reason; Pending row; Category, Priority and ModifiedAt unchanged |
+| Accept triage; accept again | Ticket updated, due times recalculated, Accepted with reviewer; then 5154 | Email / Normal, resolution due moved from Jan 14 to Jan 8; Accepted with FinalText and reviewer; second accept 5154 |
+| Reject triage | Rejected; ticket unchanged | Rejected with reviewer; ticket unchanged |
+| Reply draft added unchanged / edited / cancelled | Accepted / Edited with FinalText / Rejected, no note | Accepted with 1 linked note / Edited with FinalText (342 characters) and 1 note / Rejected with 0 notes. FirstResponseAt set by the first reply |
+| Embed backlog | Resolved or Closed tickets and Published articles embedded, Embedding rows logged | 7 tickets and 4 articles, 11 Accepted rows; next run 0 |
+| Publish an article, then run the backlog twice | 1 article, then 0 | 1, then 0 |
+| Find similar tickets from T-9001 | Related resolved Outlook ticket first | T-1001 "Outlook keeps asking for a password", 0.7146 (the only one at 0.5 or above) |
+| Find similar from T-1001 | T-1001 excluded | 0 results |
+| Find similar articles from T-9001 / T-1015 | Published articles only | Outlook article 0.8079 / "Locked out after a password change" 0.7018 |
+| "This helped" | Log Accepted | Accepted |
+| Provider failure (model set to a name that doesn't exist, then restored) | Failed rows with ErrorCode; ticket still works | Triage and Reply draft Failed with 882 ("model: claude-no-such-model-9"); status New → Assigned and Add Note succeeded |
+| Real provider outage (no credit on either account, before the test run) | Failed rows, nothing written | Triage and 23 Embedding attempts Failed with 882 and the provider's message; no ticket or embedding written |
+| Articles | Draft from a resolved ticket; 5162 unresolved; 5161 bad move | Draft from T-1020 with Problem/Fix body; 5162; 5161 Draft → Retired; Draft → Published with history |
+| Privileges | Key fields no access in every role; Billing runs no AI or Article script | noAccess ×2 in all 4 roles; Billing 23 of 23 noAccess; Technician and Dispatcher blocked from backlog, settings, clear keys and article status |
+| Clear Secrets | Both keys empty; AI - Configure 5150 | 1 of 1 empty for each key; 5150 |
+
+Afterwards the test scripts were deleted. A generator run with `replace` restored the sample data: 6 articles (4 published), no AI log rows and no embeddings.
+
+**Manual steps for the developer:** re-enter the two keys through Set up AI, and run Embed backlog before testing Similar tickets. Optionally, add a FileMaker Server schedule for `AI - Embed Backlog`. Run Clear AI keys before sharing the .fmp12.
+
+## 2027-01-01 — UI standard: card layouts for input (#15)
+
+**Why:** Show Custom Dialog couldn't do what Set up AI and reply drafts needed: pop-ups to enforce providers and models, a reliably hidden key box, and room for a full reply. The developer made card layouts the standard from now on.
+
+**Developer decisions**
+
+- **Cards for input, dialogs for messages.** Anything the user types or picks goes on a card layout. Show Custom Dialog is kept for messages and yes/no confirmations.
+- **Temporary inputs are globals, cleared after use.** Each lives on the table its value ends up in, named after the target field plus `_g`, following `Ticket::TicketStatusNew_g`. The UI script clears them on every way out.
+- **Fixed choices are value lists**, shown as pop-ups, never free text. Stored fields validate against the same list where they can.
+- **AI lists hold only the tested pair:**
+  - Text: Anthropic, with claude-haiku-5-5, claude-sonnet-5-6 or claude-opus-5-6.
+  - Embeddings: OpenAI, with text-embedding-3-small or text-embedding-3-large.
+  - A provider's models are in a list named AITextModel or AIEmbeddingModel plus the provider.
+  - Adding a provider later takes a value list, a stacked pop-up with a hide condition, and a test.
+- **All 10 input dialogs were converted**, in 8 UI scripts.
+
+**Built** (in Coverline.fmp12):
+- 14 globals:
+  - TicketNote::NoteBody\_g, Ticket::Resolution\_g, StatusHistory::ChangeNote\_g.
+  - Invoice::VoidReason\_g and MonthEnd\_g.
+  - Payment::PaymentAmount\_g, PaymentMethod\_g and ReferenceNumber\_g.
+  - Four Setting AI provider and model globals, and Configuration::AITextAPIKey\_g and AIEmbeddingAPIKey\_g.
+- Value lists AITextProvider, AIEmbeddingProvider, AITextModelAnthropic and AIEmbeddingModelOpenAI. AIProvider was deleted. Setting::AITextProvider and AIEmbeddingProvider validate against their lists.
+- Seven cards in a Cards layout folder, hidden from the Layouts menu:
+
+  | Card | On |
+  | --- | --- |
+  | AI Setup Card: pop-ups, and the key boxes as concealed edit boxes | Setting |
+  | Ticket Note Card: a scrolling note box, and an AI-draft banner | Ticket |
+  | Ticket Status Card: a resolution box shown only when resolving, and an optional note | Ticket |
+  | Time Return Card | TimeEntry |
+  | Month End Card: a drop-down calendar | Invoice |
+  | Invoice Void Card | Invoice |
+  | Payment Card: method pop-up on PaymentMethod | Invoice |
+
+- Scripts:
+  - New: `Card - Respond`, which every card button runs with the Resume option, and `AI - Read Settings`, which reports whether each key is stored and never returns a key.
+  - The 8 UI scripts open their card and pause until a button is clicked. On submit they call the same core script. If it refuses, they show why over the card and wait again, keeping the input.
+  - `AI - Save Settings` refuses a provider or model outside its list (5164). `Setup - Clear Secrets` also empties the key globals.
+- Privileges:
+  - Technician and Dispatcher: the ticket cards and their globals.
+  - Billing: the time, void, payment and month-end cards and their globals.
+  - Manager: all seven cards and every global, including the key globals (no access for the other roles).
+  - AI - Read Settings: no access except for Manager.
+- `.adk/standards/patterns.md` has a "Card layouts for input" section, and naming.md the `<Subject> Card` rule.
+
+Every batch was dry-run first and read back from a fresh process. The checks covered 20 schema items, 59 card objects, 11 scripts (the only difference was the default `dimParentWindow`, which a read leaves out), and 324 privilege entries with nothing else changed.
+
+**Tests** (core scripts through `adk script run`; a paused card needs a person, so the card flows are the developer's retest)
+
+| Case | Expected | Actual |
+| --- | --- | --- |
+| AI - Read Settings | Providers, models and stored flags; no key | Anthropic / claude-haiku-5-5, OpenAI / text-embedding-3-small, both flags true |
+| Save: an OpenAI model with Anthropic for text | 5164 | 5164 |
+| Save: an unlisted provider (Cohere) | 5164 | 5164 |
+| Save: Anthropic for embeddings | 5164, with its own message | 5164 "Anthropic doesn't make embeddings. Choose OpenAI for embeddings." |
+| Save: a misspelled model; an empty model | 5164 | 5164 each |
+| Save valid settings with blank keys (switched to claude-sonnet-5-6, then back) | Saved; keys kept | "AI is set up…" both times; both keys still stored |
+| No input dialogs left | 0 | 0; all 8 UI scripts pause on their card |
+
+`Setup - Clear Secrets` was not rerun, because it would empty the keys the developer had just entered. Its change is two Set Field steps ahead of the logic that passed earlier, and the read-back matched.
+
+**Finding:** FileMaker places a global on a layout whose table is unrelated and warns about it. That's expected, because a global needs no relationship.

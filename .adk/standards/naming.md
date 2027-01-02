@@ -48,8 +48,9 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 - Anchor-buoy. The anchors are the occurrences that working layouts sit on, and
   each keeps its base table's name: `Account`, `Ticket`.
 - Each anchor has a three-letter code: Account `ACC`, Agreement `AGR`, Ticket
-  `TKT`, TimeEntry `TIM`, Invoice `INV`, Plan `PLN`, Charge `CHG`, and InvoiceLine
-  `INL` (the anchor of the Invoice PDF layout). A table without a code has no
+  `TKT`, TimeEntry `TIM`, Invoice `INV`, Plan `PLN`, Charge `CHG`, InvoiceLine
+  `INL` (the anchor of the Invoice PDF layout), KnowledgeArticle `KBA` and AILog
+  `AIL`. A table without a code has no
   working layout and its occurrence is never an anchor.
 - A buoy is named `<anchor code>_<Table>`: `TKT_Asset`, `ACC_Contact`. When two
   buoys of one anchor reach the same table, add the purpose after the table:
@@ -92,3 +93,7 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 
 - Utility and script-context layouts use the prefix `zz_` followed by the table
   occurrence name, and are hidden from the Layouts menu: `zz_Ticket`.
+- Card layouts that collect input are named `<Subject> Card` (`Ticket Note Card`,
+  `Payment Card`), kept in the `Cards` layout folder, and hidden from the Layouts
+  menu. Their buttons run `Card - Respond`; see "Card layouts for input" in
+  patterns.md.
