@@ -381,7 +381,7 @@ Plain foreign keys follow the field lists and match ID to ID\_Parent. These rela
 
 The Agreement match ignores status, so the approval script must also skip Draft agreements and those cancelled before the work date. AgreementCoverage is looked up in that script by agreement and service.
 
-Cascade delete applies to three pairs only: Plan to PlanCoverage, Plan to SLATarget, and Invoice to InvoiceLine. Privileges limit invoice deletion to Draft. Everything else is retired through a status or IsActive.
+Cascade delete applies to three pairs only: Plan to PlanCoverage, Plan to SLATarget, and Invoice to InvoiceLine. No privilege set can delete an invoice; only the `Invoice - Delete Draft` script does, and only a Draft. Everything else is retired through a status or IsActive.
 
 ## Business rules
 
@@ -445,7 +445,7 @@ A calculated value list offers only the allowed next steps. TicketStatusNext hol
 | Agreement terms | Status leaves Draft | Activation, renewal and cancellation scripts |
 | TimeEntry | Status is Approved or Billed | Return script (Approved), void script (Billed) |
 | Charge | Status is Billed | Void script |
-| Invoice and lines | Status leaves Draft | Payment and void scripts |
+| Invoice and lines | Always: every role sees them view-only | Month-end, post, PDF, payment, void and delete-draft scripts |
 
 The layout uses conditional field editability. Record-level privileges enforce the same condition, so an import or a different layout cannot bypass it. The scripts named above run with full access.
 

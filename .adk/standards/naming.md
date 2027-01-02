@@ -48,7 +48,8 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 - Anchor-buoy. The anchors are the occurrences that working layouts sit on, and
   each keeps its base table's name: `Account`, `Ticket`.
 - Each anchor has a three-letter code: Account `ACC`, Agreement `AGR`, Ticket
-  `TKT`, TimeEntry `TIM`, Invoice `INV`, Plan `PLN`. A table without a code has no
+  `TKT`, TimeEntry `TIM`, Invoice `INV`, Plan `PLN`, Charge `CHG`, and InvoiceLine
+  `INL` (the anchor of the Invoice PDF layout). A table without a code has no
   working layout and its occurrence is never an anchor.
 - A buoy is named `<anchor code>_<Table>`: `TKT_Asset`, `ACC_Contact`. When two
   buoys of one anchor reach the same table, add the purpose after the table:

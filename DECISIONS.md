@@ -517,3 +517,105 @@ Also checked:
 - **Left for later:** the Phase 3 Take ticket button on Ticket Detail runs to 1,070 points, so about 46 points are cut off. Moving it to left 822, top 136, under the other three buttons, fixes it.
 
 **Saved:** `xml/Coverline.xml` (Save a Copy as XML after the Phase 4 retest).
+
+## 2027-01-01 — Phase 5: month-end billing, invoice PDF, payments and voids (#13)
+
+**Built** (in Coverline.fmp12):
+- Tables Charge, Invoice, InvoiceLine and Payment, each with the five standard fields. AgreementPeriod::ID\_Invoice is now indexed.
+- Occurrences for the new anchors: `INV_*` (Account, billing contact, Site, InvoiceLine, Payment, AgreementPeriod), `INL_*` (Invoice, Invoice's Account, Setting), `CHG_*` (Account, Ticket, CatalogItem), and `ACC_Charge`, `ACC_Invoice`, `TKT_Charge`.
+- Value lists ChargeStatus, InvoiceStatus, LineType and PaymentMethod.
+- Hidden, full-access, dialog-free scripts:
+  - `Billing - Bill Account` and `Billing - Run Month End`.
+  - `Invoice - Release Sources`, `Invoice - Post`, `Invoice - Save PDF`, `Invoice - Delete Draft` and `Invoice - Void`.
+  - `Payment - Record` and `Charge - Approve`.
+  Each has a matching `UI` script for its button. `Invoice - Post UI` posts and then saves the PDF.
+- Layouts:
+  - Invoice List, Invoice Detail, Invoice PDF (on InvoiceLine) and Charge List.
+  - Hidden zz\_Invoice, zz\_InvoiceLine, zz\_Charge and zz\_Payment.
+  - Charges and Invoices tabs on Account Detail, and a Charges tab on Ticket Detail.
+- Privileges for the four roles.
+- The generator adds 6 charges, 4 of them approved through `Charge - Approve`. It creates no invoices.
+- Anchor codes CHG and INL added to `.adk/standards/naming.md`.
+
+Every batch was dry-run first and read back from a fresh process.
+
+**Developer decisions** (the issue's recommendations, all accepted)
+
+- **Covered and Hours time appears on the invoice as $0 lines**, so the client sees the work the plan paid for.
+- **Taxes:**
+  - Plan fee and overage lines are not taxable.
+  - Time and charge lines copy the catalog item's IsTaxable.
+  - Every line copies the account's TaxRate.
+- **Month-end scope.** For the month given (by default last month), it bills:
+  - each agreement period that ends in it;
+  - Approved time with no agreement, and Approved charges, dated on or before month end.
+
+  An account with Draft or Submitted time dated in the month is skipped (5010), and so is one with nothing to bill (5011). Each account bills in its own transaction, so one failure doesn't stop the others.
+- **Dates and numbers:**
+  - InvoiceDate is the last day of the billed month.
+  - DueDate = InvoiceDate + PaymentTermsDays, set at posting.
+  - Numbers run INV-1001 and up, taken from Setting::NextInvoiceNumber at posting, inside the transaction.
+- **Invoices are deleted only by script, and only a Draft.** No role has the delete privilege. SCHEMA.md's cascade note and Locks row are updated.
+- **Void is refused when the invoice has payments** (5031).
+- **Reopening a period** (by void or delete) keeps any next period already created and does not undo Expired.
+- **SentAt** exists but nothing sets it yet.
+- **Error codes 5000–5099** belong to billing. `Billing - Bill Account` takes a test-only `testFailAfter` parameter that reverts with 5099 once that many sources are marked Billed.
+
+**Design notes**
+
+- **A period's invoice** carries a plan fee line, plus an overage line when the approved Hours time is over the allowance. Overage is charged at the plan's overage rate. Closing the period writes HoursUsedFinal, OverageHours, OverageAmount and ID\_Invoice.
+- **The next period is created** when the agreement is Active, EffectiveEnd is after the period end, and no next period exists. An Active agreement whose EndDate is on or before the period end becomes Expired.
+- **Every line records exactly one source.** LineType's validation requires exactly one of ID\_AgreementPeriod, ID\_TimeEntry and ID\_Charge. Each billed source gets its ID\_InvoiceLine and a StatusHistory row.
+- **Totals:**
+  - Line totals and tax are stored calculations.
+  - The invoice's SubTotal, TaxTotal and InvoiceTotal are written by script at month-end and fixed at posting.
+  - AmountPaid\_c and BalanceDue\_c are unstored.
+- **Release Sources** runs inside its caller's transaction. Void and Delete Draft both use it.
+  - It returns time and charges to Approved and clears their line links.
+  - It reopens the period and clears its final fields.
+  - A voided invoice keeps its lines as a record of what was billed.
+- **Server compatibility:**
+  - Month-end uses only server-safe steps (New Window, no dialogs), so it can run as a FileMaker Server schedule with an empty parameter.
+  - Save PDF writes to the temporary path and inserts the file through a variable.
+- **Payments:**
+  - The method must be in PaymentMethod.
+  - A Card reference with 13 or more digits is refused (5043), so card numbers are never stored.
+  - The invoice becomes Paid when the balance reaches 0.
+- **Roles:**
+  - Technician and Dispatcher create charges and edit or delete Pending ones. They don't see invoices or payments.
+  - Billing and Manager also edit Approved charges (UnitPrice included) and run every billing script.
+  - Invoice, InvoiceLine and Payment are view-only for every role. Billed time and charges can't be edited by any role, whatever the layout.
+
+**Findings**
+
+- **Sample dates are relative to today.** The generator dates agreements from the run date, so run on 2027-01-01 its periods start in January 2027 while its time and charges fall in December. December work then counts against January periods (the Phase 4 rule), and a December month-end bills only no-agreement time and charges. This follows from the design; it is not a defect.
+- **After a custom Revert Transaction, Get ( LastErrorDetail ) is empty**, so a message set only on the Revert step is lost. Each script now sets $message before reverting and keeps it after the commit when the detail is empty. The 7 post-commit steps and the test hook were fixed during testing.
+- **`adk script run` needs `--file Coverline.fmp12`** when another file is open in FileMaker Pro. JSON parameters with spaces pass cleanly from bash, where PowerShell splits them.
+- **FileMaker SQL** rejects a subquery in FROM (8310) and `SUBSTRING ( x FROM 1 FOR n )`. Test queries use COUNT against COUNT(DISTINCT) instead.
+- **Layout and privilege read-backs:** field objects need `"label":""` to avoid automatic labels. A privilege read leaves out entries that equal the set's defaults.
+- **More Phase 3 width issues** to fix with Take ticket: the Account Detail Tickets portal reaches about 1,101 points.
+
+**Tests** (run through `adk script run`; checks by ExecuteSQL)
+
+| Case | Expected | Actual |
+| --- | --- | --- |
+| SCHEMA case: A-1001, January 2027 (fee 900, 12.5 of 10 hours at 140 overage, on-site 120 min discounted 10%) | $1,520.00 before tax | 1,520.00: fee 900 + overage 2.5 × 140 = 350 + 2 × 135 = 270, five $0 Hours lines; period Closed 12.5 / 2.5 / 350; February period created |
+| Forced error after the first source (A-1002, `testFailAfter` 1) | 5099; no invoice, nothing billed, period Open | 5099 "Forced test failure after 1 billed sources."; state identical before and after |
+| Month-end for January run twice | Second run adds nothing; no source on two lines | Run 1: 6 drafts. Run 2: 0 drafts. 14 time lines / 14 entries, 3 / 3 charges, 5 fees / 5 periods; every invoice's lines sum to its subtotal |
+| Post, then Save PDF | Number, due date, PDF stored | INV-1002 (counter left at 1002 by the smoke tests), due 2027-03-02, PDF in InvoicePDF |
+| Void without, then with a reason | 5032, then time Approved and period Open | 5032; then 6 released, period Open with finals cleared, February period kept |
+| Re-bill A-1001 | $1,520.00 again, no duplicate period | 1,520.00; nextPeriodCreated false |
+| Delete Draft (A-1003); Delete Draft on a Posted invoice | Invoice and lines gone, entry Approved; 5021 | Gone, no orphan lines, Draft → Deleted history, entry Approved; 5021 |
+| Payments on INV-1003 ($890.20) | 100 leaves 790.20; card number, overpayment and bad method refused; rest gives Paid | 790.20; 5043, 5041, 5042; Paid, balance 0, Posted → Paid history |
+| Void a paid invoice | 5031 | 5031 |
+| Month-end with no parameter (as the schedule runs it) | Bills last month | December 2026: 1 draft (A-1003, the released entry), dated 2026-12-31 |
+| Billed lock | No role edits Billed time or charges | Record privileges allow edits only for Draft or Submitted time and Pending or Approved charges |
+
+Earlier smoke tests also passed:
+- A December run skipped A-1006 for Draft time.
+- AG-1004 expired, and Cancelled AG-1005 got no next period.
+- Delete Draft released its sources and reopened the period.
+
+Afterwards the test scripts were deleted. A generator run with `replace` restored 17 time entries and 6 charges with no invoices. Setting::NextInvoiceNumber is back to 1001.
+
+**Manual step for the developer:** create the FileMaker Server schedule that runs `Billing - Run Month End` with no parameter on the 1st of each month. It creates drafts only.
