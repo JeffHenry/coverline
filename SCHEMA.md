@@ -192,6 +192,7 @@ Ticket carries the SLA clock and TimeEntry carries the billing result.
 | ResponseMet, ResolutionMet | Number | Stored calculations, empty until the event happens |
 | Resolution | Text | Required to resolve |
 | Resolution\_g | Text | Global: the resolution typed on the Ticket Status Card |
+| Search\_g | Text | Global: the Ticket List search box; matched against the number, subject and account name |
 | Embedding | Container | Subject, description and resolution |
 | EmbeddingModel | Text |  |
 | EmbeddedAt | Timestamp | Re-embed when the source text changes later |
