@@ -73,6 +73,10 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
 - `SQL_` builds ExecuteSQL text. `SQL_TableName ( field )` and
   `SQL_FieldName ( field )` return the occurrence name and the field name of the
   field passed, in double quotes. See "ExecuteSQL" in patterns.md.
+- `Nav_` describes the modules: `Nav_Modules`, `Nav_LayoutName ( layoutId )` and
+  `Nav_CanOpen ( module )`. `SLA_` works out deadline state: `SLA_State` and
+  `SLA_StepsUsed`. See "Navigation and UI actions" and "UI theme: Still Water" in
+  patterns.md.
 
 ## Scripts
 
@@ -88,6 +92,9 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
   `Ticket - Open` on OnRecordCommit. A trigger script returns True or False, never
   the JSON result shape, because FileMaker reads that result as False and cancels
   the event.
+- The `Nav` and `UI` modules hold the shared navigation and panel scripts
+  (`Nav - Go to Module`, `UI - Show Panel`). A layout reuses them rather than
+  adding scripts of its own.
 
 ## Layouts
 
@@ -97,3 +104,20 @@ still applies. Source: SCHEMA.md (Conventions, Relationships) and BUILD_BRIEF.md
   `Payment Card`), kept in the `Cards` layout folder, and hidden from the Layouts
   menu. Their buttons run `Card - Respond`; see "Card layouts for input" in
   patterns.md.
+
+## Layout objects
+
+- Name only the objects something refers to: a script, a `Go to Object`, a hide
+  formula such as `isFrontPanel`, or an edit that finds an object by its name.
+  Names must be unique within a layout.
+- Name an object after what it is for, in `lowerCamelCase` after a type prefix:
+  `btn` button, `fld` field, `txt` text with a calculation, `ico` icon button,
+  `tab` tab segment, `tabs` tab bar, `pnl` slide or tab panel, `slide` slide
+  control, `portal` portal. Examples: `btnLogTime`, `fldStatusNew`,
+  `txtSLAHeadline`, `pnlTime`, `portalNotes`.
+- A variant of an object adds its distinguishing part after an underscore or a
+  suffix: `icoSLA_paused`, a nav segment `nav_<moduleKey>`, Billing's tab bar
+  `tabsWorkB`, a portal's row divider `lineRow_<portalId>`.
+- Theme style names are lowercase, with a family prefix and a hyphen: `t-body`,
+  `btn-primary`, `part-card`. The families are listed in "UI theme: Still
+  Water" in patterns.md.

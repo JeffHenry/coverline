@@ -764,3 +764,81 @@ Every batch was dry-run first and read back from a fresh process. The checks cov
 `Setup - Clear Secrets` was not rerun, because it would empty the keys the developer had just entered. Its change is two Set Field steps ahead of the logic that passed earlier, and the read-back matched.
 
 **Finding:** FileMaker places a global on a layout whose table is unrelated and warns about it. That's expected, because a global needs no relationship.
+
+## 2027-01-02 — Still Water theme and Ticket Detail (#17)
+
+**Why:** The developer chose the Still Water design (`docs/still-water-theme-guide.pdf`). This work builds it as a FileMaker theme and applies it to Ticket Detail and the two cards it opens. Later layouts reuse the theme.
+
+**Developer decisions**
+
+- **Navigation is modular.** No button carries its own Go to Layout; a few parameter-driven scripts and one module map do it all ("Navigation and UI actions" in patterns.md).
+- `Nav_Modules` builds its JSON with JSONSetElement. A literal JSON string was considered and rejected.
+- The top navigation has working module buttons. Both cards were restyled, and a Log time flow was added.
+- Long notes and AI log responses show a preview with a "Read all" popover. Durations stay in the "1 h 0 min" form.
+- The hand-drawn SVG icons don't render properly in FileMaker, so they are left out of the repository. The icons on the layouts are stored in the file's image library; the developer will replace them with FileMaker-compatible ones.
+
+**Built** (in Coverline.fmp12):
+- **Theme:** Still Water, with 39 named styles and 376 slots, written by `ui/still-water/build_theme.py`. It is not the file's default theme.
+- **Custom functions:** `Nav_Modules`, `Nav_LayoutName`, `Nav_CanOpen`, `SLA_State` and `SLA_StepsUsed`.
+- **Table occurrences:** `TKT_Agreement_Plan`, `TKT_TimeEntry_Staff`, `TKT_TimeEntry_CatalogItem` and `TKT_Charge_CatalogItem` (SCHEMA, Relationships).
+- **Scripts:**
+  - `Nav - Go to Module` and its UI script, `Nav - Go to Record UI`, `UI - Show Panel`, `UI - Refresh` and `Time - New Entry UI`.
+  - All of them are open to every role, except `Time - New Entry UI`, which Billing can't run.
+- **Ticket Detail** was rebuilt in place (id 29), so its references and privileges kept working.
+  - Layout: 1440 wide, with a top navigation part, a header with the actions, and three columns.
+  - Left column: the client card.
+  - Middle column: the description, and a work area of five panels (Conversation, Timeline, Time, Charges, AI).
+  - Right column: the resolution deadline and the details.
+  - Every button's script, parameter and hide formula was carried over, as were both object triggers.
+  - Billing sees plain-text twins in place of fields it can't edit, and locked time and charge rows show the same way.
+- **Cards:** Ticket Status Card (560×332) and Ticket Note Card (640×480) use the theme's white `part-card` body. They gained a line saying what will happen or who will read the note. The New Window sizes changed in `Ticket - Change Status UI`, `Ticket - Add Note UI` and `AI - Draft Reply UI`.
+- **Lab:** a hidden `zz_Theme Lab` layout tested eight risky techniques before the build and was then deleted.
+
+**Changed from the plan**
+
+- **No `Time - New Entry` core script.** TimeEntry validation requires an hourly service and Minutes above 0, so a blank Draft created by a script would be refused. Log time instead opens the Time panel and goes to the portal's new-entry row.
+- **No OnRecordLoad trigger.** Deadlines recalculate through the card's Refresh button.
+- **Limited modules have their own bars.** Invoices and AI log are separate one-segment bars, hidden with `Nav_CanOpen`, because a segment can't be hidden on its own.
+- **Left out:** Settings has no module yet, because it has no layout.
+- **Closed tickets aren't made read-only,** because SCHEMA doesn't lock them.
+- **Billing doesn't see actions it can't run.**
+- **Not built:**
+  - Email and phone are shown as text, not links.
+  - The AI suggestion card and the "AI unavailable" notice.
+
+**Manual steps in Pro** (done by the developer):
+- The Active Segment calculations on both tab bars.
+- Moving the popover contents below the title bar.
+- Padding on btn-secondary and btn-link, which was then copied back into the generator.
+
+**Tests**
+
+| Check | Expected | Actual |
+| --- | --- | --- |
+| `Nav_` and `SLA_` calculation tests (rerun at the end) | 31 pass | 31 pass, including pauses and the Friday 16:30 case |
+| `Nav - Go to Module` with an unknown or empty module; `UI - Show Panel` with no such panel | 5470; 5472 | 5470; 5472 |
+| Nav roles against layout privileges, in 4 roles | 0 mismatches | 0 |
+| Theme as stored against the generated CSS | 0 differences | 0 (376 slots, 39 styles) |
+| Each layout batch read back from a fresh process | No differences; calculations valid | Met for all 7 batches and both cards |
+| Developer screenshots | Full Access, Manager, Technician and Billing; every tab; both cards | Passed after the fixes below |
+| Log time | Opens the new-entry row; saves as Draft | Confirmed by the developer |
+| Times on note rows, from a layout calculation | Each row shows its own time | Confirmed by the developer |
+
+Fixed after the screenshots:
+- A long email was clipped.
+- The paused-deadline line read "left" for a ticket paused after its due time; it now reads "overdue".
+- Empty portal rows drew divider lines.
+- Money showed without its currency format.
+- Billing's Site and Asset were blank.
+- The cards scrolled, because their layout width was still 1024.
+
+**Findings**
+
+- **Resolved pauses the clock too:** `Ticket - Change Status` sets PausedAt on resolve. The details card's "Clock paused" counts an open pause only while the ticket waits on the client.
+- **The deadline meter counts wall-clock time,** so it is approximate for business-hours agreements. The stored due times stay exact.
+- **One failed op rolls back its whole run,** including the ops that reported ok.
+- **A part can take only a style from the layout's current theme.** Switch the theme first, and grow a part before moving objects below its old edge.
+- **FileMaker draws a portal row's border in empty rows.**
+- **A card window scrolls unless the layout width matches it.**
+- **Go to Field takes the first visible copy of a field,** so one field can appear twice with opposite hide formulas.
+- **Open:** the status pop-up's global (`TicketStatusNew_g`) showed a stale "Resolved". `Ticket - Change Status UI` clears it as its first step. The likely cause is the global's stored starting value, and that is waiting on the developer's sign-out test.
